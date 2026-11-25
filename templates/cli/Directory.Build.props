@@ -17,4 +17,9 @@
     <Authors>Cody Williamson</Authors>
     <Copyright>Copyright (c) Cody Williamson</Copyright>
   </PropertyGroup>
+  <!-- the sdk ships ILCompiler, so an advisory on it is fixed by updating the sdk, not a package.
+       locally that stays a warning so a fresh scaffold restores; ci (CI=true) still fails on it -->
+  <PropertyGroup Condition="'$(CI)' != 'true'">
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+  </PropertyGroup>
 </Project>
