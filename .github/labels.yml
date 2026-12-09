@@ -1,0 +1,30 @@
+- name: "type:bug"
+  color: "d73a4a"
+  description: Something in a template is broken
+- name: "type:feature"
+  color: "a2eeef"
+  description: New capability or template option
+- name: "type:docs"
+  color: "0075ca"
+  description: Documentation only
+- name: "type:chore"
+  color: "ededed"
+  description: Maintenance, deps, tooling
+- name: "area:cli-template"
+  color: "1d76db"
+  description: templates/cli (s3-cli)
+- name: "area:script-template"
+  color: "5319e7"
+  description: templates/script (s3-script)
+- name: "area:ci"
+  color: "fbca04"
+  description: Workflows, release, repo automation
+- name: "good first issue"
+  color: "7057ff"
+  description: Small, well-scoped, a fine place to start
+- name: "agent-ready"
+  color: "0e8a16"
+  description: Scoped with a runnable check, safe to hand to an agent
+- name: "needs-repro"
+  color: "e99695"
+  description: Waiting on exact command and output

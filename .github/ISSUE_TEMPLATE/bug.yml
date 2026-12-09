@@ -1,0 +1,61 @@
+name: Bug report
+description: A template fails to generate, build or run.
+labels: ["type:bug", "needs-repro"]
+body:
+  - type: dropdown
+    id: template
+    attributes:
+      label: Template
+      options:
+        - s3-cli
+        - s3-script
+        - Both / not sure
+    validations:
+      required: true
+  - type: input
+    id: flags
+    attributes:
+      label: Flags used
+      description: The exact `dotnet new` flags, for example `--mcp true --e2e false`. Write "none" if you used the defaults.
+    validations:
+      required: true
+  - type: textarea
+    id: sdk
+    attributes:
+      label: dotnet --info
+      description: Paste the full output. The SDK version matters (the templates need .NET 10).
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: OS
+      options:
+        - Windows
+        - Linux
+        - macOS
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Exact command
+      description: The command that failed, copied from your terminal.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual output
+      description: Full output including the error and exit code.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+    validations:
+      required: true
