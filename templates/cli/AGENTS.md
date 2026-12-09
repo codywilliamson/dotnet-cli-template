@@ -21,16 +21,16 @@ Scaffolded from `s3-cli`. The `stats` and `doctor` commands are examples of the 
 
 ## Agents are a first-class user
 
-- Agent mode (`--agent`, or `CLAUDECODE` / `CODEX_*`) prints plain output, never prompts, and puts one summary line on stderr. Anything that would prompt exits 2 with a hint naming `--yes`.
+- Agent mode (`--agent`, or `CLAUDECODE`, `CODEX_SANDBOX` or `CODEX_SANDBOX_NETWORK_DISABLED`) prints plain output, never prompts, and puts one summary line on stderr. Anything that would prompt exits 2 with a hint naming `--yes`.
 - Every data command takes `--json`: one object per line, snake_case, sorted, relative paths. Errors are JSON on stderr in that mode.
 - Hints are literal next commands (`try: starter stats .`).
-- `skills/starter/SKILL.md` is the agent skill, embedded in the exe and printed by `starter skill`. Update it in the same change as any command, flag or JSON shape. An e2e test fails when a command in `--help` is missing from it.
+- `skills/starter/SKILL.md` is the agent skill, embedded in the exe and printed by `starter skill`. Update it in the same change as any command, flag or JSON shape. <!--#if (e2e)-->An e2e test fails when a command in `--help` is missing from it.<!--#endif-->
 - Spec: [docs/specs/cli.md](docs/specs/cli.md).
 
 ## Rules that came from spikes
 
 - Never start a live widget (spinner, progress) when stdout is redirected. Frames leak into the output. Only `PrettyReporter` does live work, and it is only built on a terminal.
-- Plain mode emits zero ESC bytes. The e2e suite checks it.
+- Plain mode emits zero ESC bytes, including for hostile file names and user text (`ControlChars.Clean`). The tests check it.
 - Results go to stdout. Progress, warnings, errors and the agent footer go to stderr.
 - Features never read `Console`, `Environment` or `DateTime.Now`. Take them from `CliEnvironment`.
 - `XenoAtom.CommandLine` rejects root positionals once subcommands exist. Keep positionals on the commands.
@@ -55,3 +55,30 @@ Scaffolded from `s3-cli`. The `stats` and `doctor` commands are examples of the 
 `e2e`,
 <!--#endif-->
 `publish`, `ci`. A change is done when `dotnet build.cs ci` passes against the native exe, not just the JIT build. On Windows, NativeAOT linking needs the VS C++ build tools, and `build.cs` puts `vswhere.exe` on PATH for its child processes.
+
+Run from an agent (`--agent`, `CLAUDECODE`, any `CODEX_`-prefixed variable or a redirected stdout), `build.cs` prints one line per step and only shows the output of the step that failed. Full logs are in `artifacts/logs/<step>.log`. Pass `--verbose` to stream everything.
+
+## Security rules
+
+- Workflows keep `permissions: contents: read` at the top and elevate per job only. Never widen the top-level block, and never add `pull_request_target`.
+- Every action is pinned to a full 40 char commit SHA with a `# vX.Y.Z` comment. Resolve the SHA from the tag with `gh api repos/<owner>/<repo>/git/ref/tags/<tag>` (follow annotated tags to the commit). Never type one from memory.
+- No `${{ }}` expression inside a `run:` script. Pass it through `env:` and read the variable.
+- Checkout steps set `persist-credentials: false`.
+- Do not commit secrets, tokens or `.env` files. Bump pins deliberately and re-resolve the SHA, do not unpin.
+<!--#if (oss)-->
+
+## Issues and pull requests
+
+- Issues labeled `agent-ready` have an exact repro and an acceptance check. Pick those first, and run the acceptance check before and after your change. If the check is missing or unclear, comment on the issue and add `needs-repro` instead of guessing.
+- Reference the issue in the commit (`fix: handle empty dir (#12)`) and in the pull request.
+- Fill in the pull request template. It asks for `dotnet build.cs ci`, tests, and spec and skill updates when output changes.
+- Bug reports must carry the version (`starter --version`), OS, exact command and output. Ask for `--json` or `--plain` output when pasted text has escape codes.
+
+## Repo setup
+
+`dotnet run eng/github-setup.cs -- --dry-run` prints what it would change, and `dotnet run eng/github-setup.cs` applies it through the `gh` CLI: labels from `.github/labels.yml`, private vulnerability reporting, secret scanning with push protection, Dependabot alerts and security updates, and a ruleset on `main` that requires a pull request and the `ci` check, with a bypass for repo admins. It is idempotent, so run it again after editing the labels. It needs `gh` logged in with admin rights on the repo. Agents should only run it with `--dry-run` unless the owner asks.
+<!--#if (release)-->
+
+Release PRs opened by release-please with the default `GITHUB_TOKEN` do not trigger `ci`, so the required check never reports on them. The owner merges them with the admin bypass, or sets a PAT or GitHub App token on the release-please step.
+<!--#endif-->
+<!--#endif-->

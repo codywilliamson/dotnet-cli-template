@@ -8,7 +8,7 @@
   ],
   "identity": "Spectacl3.Templates.Cli",
   "name": "Spectacl3 CLI",
-  "description": "NativeAOT .NET CLI: XenoAtom.CommandLine, pretty/plain/json output, TUnit tests, build.cs loop. Optional e2e suite, MCP server and release workflows.",
+  "description": "NativeAOT .NET CLI: XenoAtom.CommandLine, pretty/plain/json output, TUnit tests, build.cs loop. Optional e2e suite, MCP server, release workflows and OSS community and security files.",
   "shortName": "s3-cli",
   "tags": {
     "language": "C#",
@@ -34,6 +34,35 @@
       "datatype": "bool",
       "defaultValue": "true",
       "description": "Add release-please config and the release and publish workflows."
+    },
+    "oss": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "true",
+      "description": "Add LICENSE, SECURITY, CONTRIBUTING, code of conduct, issue forms, PR template, CODEOWNERS, dependabot, labels, CodeQL, dependency review, scorecard and eng/github-setup.cs."
+    },
+    "author": {
+      "type": "parameter",
+      "datatype": "string",
+      "defaultValue": "Cody Williamson",
+      "replaces": "Cody Williamson",
+      "description": "Author name for the license and assembly metadata. It is written into XML, so it must not contain &, < or >."
+    },
+    "owner": {
+      "type": "parameter",
+      "datatype": "string",
+      "defaultValue": "codywilliamson",
+      "replaces": "codywilliamson",
+      "description": "GitHub user name for URLs, CODEOWNERS and security links. CODEOWNERS needs a user, so for an org account edit .github/CODEOWNERS to a team afterwards. The repo name is the exe name."
+    },
+    "year": {
+      "type": "generated",
+      "generator": "now",
+      "datatype": "string",
+      "parameters": {
+        "format": "yyyy"
+      },
+      "replaces": "COPYRIGHT_YEAR"
     },
     "shortName": {
       "type": "generated",
@@ -96,6 +125,24 @@
             ".release-please-manifest.json",
             ".github/workflows/release-please.yml",
             ".github/workflows/publish.yml"
+          ]
+        },
+        {
+          "condition": "!oss",
+          "exclude": [
+            "LICENSE",
+            "SECURITY.md",
+            "CONTRIBUTING.md",
+            "CODE_OF_CONDUCT.md",
+            "eng/**",
+            ".github/CODEOWNERS",
+            ".github/PULL_REQUEST_TEMPLATE.md",
+            ".github/dependabot.yml",
+            ".github/labels.yml",
+            ".github/ISSUE_TEMPLATE/**",
+            ".github/workflows/codeql.yml",
+            ".github/workflows/dependency-review.yml",
+            ".github/workflows/scorecard.yml"
           ]
         }
       ]

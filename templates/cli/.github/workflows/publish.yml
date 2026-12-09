@@ -16,13 +16,18 @@ on:
         required: true
 
 permissions:
-  contents: write
+  contents: read # jobs elevate below
+
+concurrency:
+  group: publish-${{ inputs.tag || github.event.release.tag_name }}
+  cancel-in-progress: false
 
 env:
   TAG: ${{ inputs.tag || github.event.release.tag_name }}
 
 jobs:
   native:
+    name: native (${{ matrix.rid }})
     strategy:
       fail-fast: false
       matrix:
@@ -31,33 +36,58 @@ jobs:
           - { rid: linux-x64, os: ubuntu-latest }
           - { rid: osx-arm64, os: macos-latest }
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write # upload release assets
+      id-token: write # sign the attestation
+      attestations: write # store the attestation
     defaults:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.TAG }}
+          persist-credentials: false
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
 
       - name: publish
-        run: dotnet build.cs publish --rid ${{ matrix.rid }}
+        env:
+          RID: ${{ matrix.rid }}
+        run: dotnet build.cs publish --rid "$RID"
 
       - name: archive
+        env:
+          RID: ${{ matrix.rid }}
         run: |
           version="${TAG#v}"
-          name="starter-${version}-${{ matrix.rid }}"
+          name="starter-${version}-${RID}"
           mkdir -p "stage/$name" dist
-          if [[ "${{ matrix.rid }}" == win-* ]]; then
+          if [[ "$RID" == win-* ]]; then
             cp artifacts/publish/starter.exe "stage/$name/"
             (cd stage && 7z a -tzip "../dist/$name.zip" "$name" > /dev/null)
+            archive="$name.zip"
           else
             cp artifacts/publish/starter "stage/$name/"
             tar -czf "dist/$name.tar.gz" -C stage "$name"
+            archive="$name.tar.gz"
           fi
+          # sha256 file sits next to the archive so `sha256sum -c` works after download
+          cd dist
+          if command -v sha256sum > /dev/null; then
+            sha256sum "$archive" > "$archive.sha256"
+          else
+            shasum -a 256 "$archive" > "$archive.sha256"
+          fi
+
+      - name: attest provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/*.zip
+            dist/*.tar.gz
 
       - name: upload
         env:

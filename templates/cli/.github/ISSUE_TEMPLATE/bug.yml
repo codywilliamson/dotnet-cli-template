@@ -1,0 +1,43 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug, needs-repro]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `starter --version`.
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS
+      description: Name, version and architecture.
+      placeholder: Windows 11 x64, Ubuntu 24.04 arm64, macOS 15 arm64
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Exact command
+      description: The full command line, copy pasted.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: Paste stdout and stderr. Add `--json` or `--plain` so no terminal escape codes sneak in.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+      description: What you thought would happen, and the exit code if it matters.
+    validations:
+      required: true

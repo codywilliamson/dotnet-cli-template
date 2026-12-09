@@ -5,27 +5,38 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read # jobs elevate below
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
 
 jobs:
   release-please:
+    name: release-please
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # tag and release
+      pull-requests: write # open the release pr
+      issues: write # label the release pr
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
       - id: release
-        uses: googleapis/release-please-action@v4
+        uses: googleapis/release-please-action@21a2b05a5faf3c5fea4996318c611f7d506ce848 # v5.0.1
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
   publish:
+    name: publish
     needs: release-please
     if: needs.release-please.outputs.release_created == 'true'
-    uses: ./.github/workflows/publish.yml
+    uses: ./.github/workflows/publish.yml # zizmor: ignore[self-repository] actionlint only accepts ./
     with:
       tag: ${{ needs.release-please.outputs.tag_name }}
     permissions:
-      contents: write
+      contents: write # upload release assets
+      id-token: write # sign the attestation
+      attestations: write # store the attestation
