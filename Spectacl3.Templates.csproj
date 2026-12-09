@@ -8,11 +8,17 @@
     <Description>dotnet new templates for spectacl3 NativeAOT CLIs (s3-cli) and single-file scripts (s3-script).</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <RepositoryUrl>https://github.com/codywilliamson/dotnet-cli-template</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://github.com/codywilliamson/dotnet-cli-template</PackageProjectUrl>
+    <PackageTags>dotnet-new;templates;cli;nativeaot;scripts</PackageTags>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <TargetFramework>net10.0</TargetFramework>
     <IncludeContentInPack>true</IncludeContentInPack>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <ContentTargetFolders>content</ContentTargetFolders>
     <EnableDefaultItems>false</EnableDefaultItems>
+    <NoDefaultExcludes>true</NoDefaultExcludes>
     <NoWarn>$(NoWarn);NU5128</NoWarn>
     <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
   </PropertyGroup>
