@@ -4,16 +4,17 @@ using Starter.Shared.Processes;
 
 namespace Starter.Features.Doctor;
 
-public sealed record DoctorOptions;
+public sealed record ToolCheck(string File, string Fix);
+
+// tools is what to check, the default is the list below
+public sealed record DoctorOptions(IReadOnlyList<ToolCheck>? Tools = null);
 
 public sealed class DoctorCommand(RunContext run)
 {
-    sealed record ToolCheck(string File, string Fix);
-
-    static readonly ToolCheck[] Tools =
+    public static readonly ToolCheck[] DefaultTools =
     [
-        new("dotnet", "install the .NET SDK from https://dot.net"),
-        new("git", "install git from https://git-scm.com"),
+        new("dotnet", "fix: install the .NET SDK from https://dot.net"),
+        new("git", "fix: install git from https://git-scm.com"),
     ];
 
     public async Task<ExitCode> RunAsync(DoctorOptions options, CancellationToken ct)
@@ -22,13 +23,13 @@ public sealed class DoctorCommand(RunContext run)
         reporter.Title("doctor", [new Fact("cwd", run.Env.CurrentDirectory)]);
 
         var checklist = new Checklist(reporter);
-        foreach (var tool in Tools)
+        foreach (var tool in options.Tools ?? DefaultTools)
         {
             await checklist.CheckAsync(tool.File, scope => CheckToolAsync(tool, scope, ct));
         }
 
         var ok = checklist.Problems == 0;
-        var headline = ok ? "all checks passed" : $"{checklist.Problems} problem(s) found";
+        var headline = ok ? "all checks passed" : $"{Durations.Plural(checklist.Problems, "problem")} found";
         run.Summary = headline;
         reporter.Finish(ok, headline, run.Elapsed);
         return ok ? ExitCode.Success : ExitCode.Failed;

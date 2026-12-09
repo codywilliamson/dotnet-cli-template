@@ -14,15 +14,17 @@ public sealed class PrettyReporter(bool live, bool verbose, bool canPrompt) : IR
     static readonly string[] SpinnerFrames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
     const int SPINNER_FRAME_MS = 80;
     const string CARRIAGE_RETURN = "\r";
+    const int NAME_WIDTH = 12;
+    const int TIME_WIDTH = 6;
 
     public bool CanPrompt => canPrompt;
 
     public void Title(string title, IReadOnlyList<Fact> facts)
     {
-        Out($"[bold cyan]●[/] [bold]{Escape(title)}[/]");
+        Out($"[bold]{Escape(title)}[/]");
         foreach (var fact in facts)
         {
-            Out($"  [dim]{Escape(fact.Label),-12}[/] {Escape(fact.Value)}");
+            Out($"  [dim]{Escape(fact.Label),-NAME_WIDTH}[/] {Escape(fact.Value)}");
         }
         Out(" ");
     }
@@ -51,12 +53,12 @@ public sealed class PrettyReporter(bool live, bool verbose, bool canPrompt) : IR
             var result = await task;
             if (scope.SkipReason is { } reason)
             {
-                Out($"[dim]○ {Escape(name)}  {Escape(reason)}[/]");
+                Out($"[dim]- {Name(name)} {"",TIME_WIDTH}  skipped: {Escape(reason)}[/]");
             }
             else
             {
                 var detail = scope.Detail is null ? "" : $"  [dim]{Escape(scope.Detail)}[/]";
-                Out($"[green]✓[/] {Escape(name)} [dim]{Durations.Format(clock.Elapsed)}[/]{detail}");
+                Out($"[green]✓[/] {Name(name)} [dim]{Durations.Format(clock.Elapsed),TIME_WIDTH}[/]{detail}");
             }
 
             foreach (var note in scope.Notes)
@@ -67,12 +69,12 @@ public sealed class PrettyReporter(bool live, bool verbose, bool canPrompt) : IR
         }
         catch
         {
-            Out($"[red]✗[/] {Escape(name)} [dim]{Durations.Format(clock.Elapsed)}[/]");
+            Out($"[red]✗[/] {Name(name)} [dim]{Durations.Format(clock.Elapsed),TIME_WIDTH}[/]");
             throw;
         }
     }
 
-    public void Info(string message) => Err($"[cyan]i[/] {Escape(message)}");
+    public void Info(string message) => Err($"[dim]{Escape(message)}[/]");
 
     public void Warn(string message) => Err($"[yellow]![/] [yellow]{Escape(message)}[/]");
 
@@ -81,7 +83,7 @@ public sealed class PrettyReporter(bool live, bool verbose, bool canPrompt) : IR
         Err($"[red bold]✗ {Escape(message)}[/]");
         if (hint is not null)
         {
-            Err($"  [dim]hint:[/] {Escape(hint)}");
+            Err($"  [dim]{Escape(hint)}[/]");
         }
     }
 
@@ -115,7 +117,7 @@ public sealed class PrettyReporter(bool live, bool verbose, bool canPrompt) : IR
     {
         var frame = SpinnerFrames[(int)(clock.ElapsedMilliseconds / SPINNER_FRAME_MS) % SpinnerFrames.Length];
         var detail = scope.Detail is null ? "" : $" {Escape(scope.Detail)}";
-        return $"[cyan]{frame}[/] {Escape(name)} [dim]{Durations.Format(clock.Elapsed)}{detail}[/]";
+        return $"[cyan]{frame}[/] {Name(name)} [dim]{Durations.Format(clock.Elapsed),TIME_WIDTH}{detail}[/]";
     }
 
     // the string overloads, so holes are markup we already escaped rather than auto-escaped text
@@ -123,6 +125,8 @@ public sealed class PrettyReporter(bool live, bool verbose, bool canPrompt) : IR
 
     static void Err(string markup) => Terminal.WriteErrorAtomic(writer => writer.WriteLine(AnsiMarkup.Render(markup)));
 
-    static string Escape(string text) =>
-        text.Replace("[", "[[", StringComparison.Ordinal).Replace("]", "]]", StringComparison.Ordinal);
+    // names share one column so times and details line up under each other
+    static string Name(string name) => Escape(name.PadRight(NAME_WIDTH));
+
+    static string Escape(string text) => MarkupText.Escape(text);
 }

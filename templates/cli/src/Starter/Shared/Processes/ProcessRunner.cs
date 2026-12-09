@@ -20,6 +20,9 @@ public static class ProcessRunner
 {
     public const int NOT_FOUND_EXIT_CODE = 127;
 
+    // ERROR_FILE_NOT_FOUND on windows and ENOENT on unix
+    const int FILE_NOT_FOUND = 2;
+
     public static async Task<ProcessResult> RunAsync(
         string file,
         IEnumerable<string> args,
@@ -56,7 +59,7 @@ public static class ProcessRunner
         }
         catch (Win32Exception e)
         {
-            return new ProcessResult(NOT_FOUND_EXIT_CODE, "", $"could not start '{file}': {e.Message}");
+            return new ProcessResult(NOT_FOUND_EXIT_CODE, "", $"could not start '{file}': {StartFailure(e)}");
         }
 
         process.BeginOutputReadLine();
@@ -81,6 +84,10 @@ public static class ProcessRunner
 
         return new ProcessResult(process.ExitCode, stdout.ToString(), stderr.ToString());
     }
+
+    // the os message repeats the whole working directory, "not found" is what the reader needs
+    static string StartFailure(Win32Exception e) =>
+        e.NativeErrorCode == FILE_NOT_FOUND ? "not found on PATH" : e.Message;
 
     static void Collect(StringBuilder buffer, string? line, Action<string>? onLine)
     {

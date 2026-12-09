@@ -10,8 +10,8 @@ A small native CLI. Output is built for agents: plain text with no escape codes,
 ## Commands
 
 - `starter stats <dir>` counts the files under a directory, adds up their size and lists the largest ones.
-- `starter doctor` checks that `dotnet` and `git` are installed. Exit 1 means a check failed and the error says how to fix it.
-- `starter help <command>` is the long help with examples first.
+- `starter doctor` checks that `dotnet` and `git` are installed. Exit 1 means a check failed and the error says how to fix it. `--json` prints one object per check.
+- `starter help <command>` is the same as `starter <command> --help`: flags, examples and exit codes.
 - `starter skill` prints this file.
 <!--#if (mcp)-->
 - `starter mcp` runs a stdio MCP server with one tool, `stats`, which takes `dir` and returns the same object as `stats --json`.
@@ -19,9 +19,9 @@ A small native CLI. Output is built for agents: plain text with no escape codes,
 
 ## Flags
 
-- `--json` (stats) prints one JSON object on stdout. Errors go to stderr as JSON.
+- `--json` (stats, doctor) prints JSON on stdout, one object per line. Errors go to stderr as JSON.
 - `--limit <n>` (stats) lists the largest `n` files, default 20, `0` for all.
-- `--agent` forces agent output. `CLAUDECODE` and `CODEX_*` env vars switch it on by itself.
+- `--agent` forces agent output. `CLAUDECODE`, `CODEX_SANDBOX` and `CODEX_SANDBOX_NETWORK_DISABLED` env vars switch it on by itself.
 - `--plain` forces plain output, `--verbose` streams child output to stderr.
 
 ## JSON shapes
@@ -34,11 +34,20 @@ A small native CLI. Output is built for agents: plain text with no escape codes,
 
 Paths are relative to `dir` and sorted by size, then path. `truncated` is true when more files exist than `--limit` showed.
 
-An expected failure prints this to stderr:
+`starter doctor --json` prints one line per check, then a `done` line. A failed step carries `error` and `hint`:
+
+```json
+{"event":"step","name":"dotnet","status":"ok","ms":193,"detail":"10.0.401"}
+{"event":"done","ok":true,"summary":"all checks passed","ms":242}
+```
+
+Shapes only gain keys, so ignore the ones you do not know. An expected failure prints this to stderr:
 
 ```json
 {"error":"directory 'nope' does not exist","hint":"try: starter stats .","exit_code":2}
 ```
+
+In text mode the same failure is two lines on stderr: `starter: directory 'nope' does not exist`, then `  try: starter stats .`. The hint is a command you can run.
 
 ## Exit codes
 

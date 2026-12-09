@@ -19,6 +19,7 @@ public static class OutputModes
     public static IReporter Create(OutputMode mode, bool verbose, CliEnvironment env) => mode switch
     {
         // live widgets fight with streamed trace lines, so verbose renders steps statically
+        OutputMode.Json => new JsonReporter(verbose),
         OutputMode.Pretty => new PrettyReporter(live: !verbose, verbose, canPrompt: !env.StdinRedirected),
         _ => new PlainReporter(verbose),
     };

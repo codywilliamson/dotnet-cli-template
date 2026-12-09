@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Starter.Features.Doctor;
 using Starter.Features.Stats;
@@ -55,7 +56,7 @@ public sealed class PrefixApp(CliEnvironment env, CancellationToken ct)
             "Describe what this tool does in one line.",
             BLANK_LINE,
             new HelpOption(),
-            new VersionOption(env.Version),
+            new VersionOption($"{env.Version} ({RuntimeInformation.RuntimeIdentifier})"),
             BLANK_LINE,
             Stats(),
             Doctor(),
@@ -91,7 +92,8 @@ public sealed class PrefixApp(CliEnvironment env, CancellationToken ct)
 
     Command Doctor() => Define("doctor", "Check that the tools this one needs are installed",
         [],
-        (run, token) => new DoctorCommand(run).RunAsync(new DoctorOptions(), token));
+        (run, token) => new DoctorCommand(run).RunAsync(new DoctorOptions(), token),
+        json: true);
 //#if (mcp)
 
     Command Mcp() => Define("mcp", "Run the stdio MCP server",
@@ -107,7 +109,7 @@ public sealed class PrefixApp(CliEnvironment env, CancellationToken ct)
     Command Help(CommandApp app)
     {
         var target = new List<string>();
-        return new Command("help", "Long help for a command, examples first")
+        return new Command("help", "Long help for a command, same as <command> --help")
         {
             new HelpOption(),
             { "<command>?", "Command name", target },
@@ -124,17 +126,11 @@ public sealed class PrefixApp(CliEnvironment env, CancellationToken ct)
                 if (command is null)
                 {
                     ctx.Error.WriteLine($"{AppInfo.NAME} help: unknown command '{target[0]}'");
-                    ctx.Error.WriteLine($"  hint: try: {AppInfo.NAME} --help");
+                    ctx.Error.WriteLine($"  try: {AppInfo.NAME} --help");
                     _result = ExitCode.Usage;
                     return ValueTask.FromResult((int)_result);
                 }
 
-                Console.Out.WriteLine("Examples:");
-                foreach (var line in HelpText.For(command.Name))
-                {
-                    Console.Out.WriteLine($"  {line}");
-                }
-                Console.Out.WriteLine();
                 command.ShowHelp(ctx.RunConfig);
                 return ValueTask.FromResult((int)_result);
             },
@@ -152,12 +148,17 @@ public sealed class PrefixApp(CliEnvironment env, CancellationToken ct)
 
         if (json)
         {
-            new Opt("json", "One JSON object on stdout", _ => common.Json = true).AddTo(command);
+            new Opt("json", "JSON on stdout, one object per line", _ => common.Json = true).AddTo(command);
         }
 
         new Opt("agent", "Agent output: plain, never prompts, summary line on stderr", _ => common.Agent = true).AddTo(command);
         new Opt("plain", "Plain output even on a terminal", _ => common.Plain = true).AddTo(command);
         new Opt("verbose", "Show child process output on stderr", _ => common.Verbose = true).AddTo(command);
+        foreach (var line in HelpText.CommandHelp(name))
+        {
+            command.Add(line);
+        }
+
         command.Add(async (_, _) =>
         {
             _result = await Execute(name, common, action);
@@ -203,7 +204,7 @@ public sealed class PrefixApp(CliEnvironment env, CancellationToken ct)
     {
         if (mode == OutputMode.Json)
         {
-            Console.Error.WriteLine(JsonSerializer.Serialize(new ErrorLine(message, hint, (int)exitCode), PrefixJson.Default.ErrorLine));
+            Console.Error.WriteLine(JsonSerializer.Serialize(new ErrorLine(message, hint, (int)exitCode), PrefixJson.Readable.ErrorLine));
             return;
         }
 

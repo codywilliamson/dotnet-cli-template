@@ -24,7 +24,7 @@ public class CliTests
         var run = await PrefixProcess.RunAsync("--version");
 
         await Assert.That(run.ExitCode).IsEqualTo(0);
-        await Assert.That(run.Stdout.Trim()).Matches(@"^\d+\.\d+\.\d+");
+        await Assert.That(run.Stdout.Trim()).Matches(@"^\d+\.\d+\.\d+ \([a-z0-9.-]+\)$");
     }
 
     [Test]
@@ -61,7 +61,7 @@ public class CliTests
         await Assert.That(run.ExitCode).IsEqualTo(2);
         await Assert.That(run.Stdout).IsEmpty();
         await Assert.That(run.Stderr).Contains("does not exist");
-        await Assert.That(run.Stderr).Contains("hint: try: starter stats .");
+        await Assert.That(run.Stderr).Contains("  try: starter stats .");
     }
 
     [Test]
@@ -161,13 +161,30 @@ public class CliTests
     }
 
     [Test]
-    public async Task Help_for_a_command_puts_examples_first()
+    public async Task Help_for_a_command_has_flags_and_examples()
     {
         var run = await PrefixProcess.RunAsync("help", "stats");
+        var direct = await PrefixProcess.RunAsync("stats", "--help");
 
         await Assert.That(run.ExitCode).IsEqualTo(0);
-        await Assert.That(run.Lines[0]).IsEqualTo("Examples:");
         await Assert.That(run.Stdout).Contains("--limit");
+        await Assert.That(run.Stdout).Contains("Examples:");
+        await Assert.That(run.Stdout).IsEqualTo(direct.Stdout);
+    }
+
+    [Test]
+    public async Task Doctor_json_is_one_object_per_check_then_a_done_line()
+    {
+        var run = await PrefixProcess.RunAsync("doctor", "--json");
+
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.StdoutBytes.Contains(ESCAPE)).IsFalse();
+        var lines = run.Lines.Select(line => JsonDocument.Parse(line).RootElement).ToArray();
+        await Assert.That(lines.Length).IsGreaterThanOrEqualTo(2);
+        await Assert.That(lines[0].GetProperty("event").GetString()).IsEqualTo("step");
+        await Assert.That(lines[0].GetProperty("status").GetString()).IsEqualTo("ok");
+        await Assert.That(lines[^1].GetProperty("event").GetString()).IsEqualTo("done");
+        await Assert.That(lines[^1].GetProperty("ok").GetBoolean()).IsTrue();
     }
 
     [Test]

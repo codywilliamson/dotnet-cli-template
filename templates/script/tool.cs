@@ -6,10 +6,12 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using XenoAtom.Ansi;
 using XenoAtom.Terminal;
 
 const int EXIT_FAILED = 1;
 const int EXIT_USAGE = 2;
+const int STEP_WIDTH = 12;
 
 var flags = args.Where(a => a.StartsWith("--", StringComparison.Ordinal)).ToHashSet();
 var positional = args.Where(a => !a.StartsWith("--", StringComparison.Ordinal)).ToArray();
@@ -45,10 +47,20 @@ Step("read notes", () =>
     return File.Exists(notes) ? $"{File.ReadAllLines(notes).Length} lines" : "none";
 });
 
+// what failed and a command to try next go to stderr, as json in json mode
+if (failed > 0)
+{
+    var message = $"{failed} of {steps} steps failed";
+    var hint = "try: tool . (any directory that exists)";
+    Console.Error.WriteLine(json
+        ? JsonSerializer.Serialize(new ErrorLine(message, hint, EXIT_FAILED), ScriptJson.Default.ErrorLine)
+        : $"tool: {message}{Environment.NewLine}  {hint}");
+}
+
 // the agent footer goes last, on stderr
 if (agent)
 {
-    Console.Error.WriteLine($"tool: {steps - failed} of {steps} steps ok, {total.ElapsedMilliseconds}ms");
+    Console.Error.WriteLine($"tool: {steps - failed} of {steps} steps ok, {Elapsed(total.ElapsedMilliseconds)}");
 }
 return failed == 0 ? 0 : EXIT_FAILED;
 
@@ -75,20 +87,27 @@ void Print(StepResult result)
         return;
     }
 
-    var mark = result.Ok ? "✓" : "✗";
+    // plain lines start with ok or FAILED so grep finds them, a terminal gets a colored mark
     if (color)
     {
-        Terminal.WriteMarkupLine($"[{(result.Ok ? "green" : "red")}]{mark}[/] {result.Step} [dim]{result.Ms}ms  {result.Detail}[/]");
+        var mark = result.Ok ? "[green]✓[/]" : "[red]✗[/]";
+        Terminal.WriteMarkupLine($"{mark} {result.Step.PadRight(STEP_WIDTH)} [dim]{Elapsed(result.Ms),6}  {AnsiMarkup.Escape(result.Detail)}[/]");
     }
     else
     {
-        Console.WriteLine($"{mark} {result.Step} {result.Ms}ms  {result.Detail}");
+        Console.WriteLine($"{(result.Ok ? "ok" : "FAILED")} {result.Step} {Elapsed(result.Ms)}  {result.Detail}");
     }
 }
+
+string Elapsed(long ms) => ms < 1000 ? $"{ms}ms" : $"{ms / 1000.0:0.0}s";
 
 // one json line per step, source-generated so the script stays AOT clean
 record StepResult(string Step, bool Ok, long Ms, string Detail);
 
+// what json mode prints to stderr for a failure
+record ErrorLine(string Error, string? Hint, int ExitCode);
+
 [JsonSerializable(typeof(StepResult))]
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower)]
+[JsonSerializable(typeof(ErrorLine))]
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 partial class ScriptJson : JsonSerializerContext;

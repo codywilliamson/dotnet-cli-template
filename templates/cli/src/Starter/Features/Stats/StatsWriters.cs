@@ -18,7 +18,7 @@ static class StatsWriters
 sealed class StatsJsonWriter : IResultWriter<StatsResult>
 {
     public void Write(StatsResult result, TimeSpan elapsed) =>
-        Console.Out.WriteLine(JsonSerializer.Serialize(result, PrefixJson.Default.StatsResult));
+        Console.Out.WriteLine(JsonSerializer.Serialize(result, PrefixJson.Readable.StatsResult));
 }
 
 // plain and agent share this, the agent footer is added by the app boundary on stderr
@@ -26,31 +26,45 @@ sealed class StatsPlainWriter : IResultWriter<StatsResult>
 {
     public void Write(StatsResult result, TimeSpan elapsed)
     {
-        Console.Out.WriteLine($"dir {result.Dir}");
+        Console.Out.WriteLine($"dir {ControlChars.Clean(result.Dir)}");
         Console.Out.WriteLine($"files {result.Files}");
         Console.Out.WriteLine($"bytes {result.Bytes}");
         foreach (var file in result.Largest)
         {
-            Console.Out.WriteLine($"file {file.Bytes} {file.Path}");
+            Console.Out.WriteLine($"file {file.Bytes} {ControlChars.Clean(file.Path)}");
         }
     }
 }
 
-// writes through Terminal so NO_COLOR and capability detection apply
+// writes through Terminal so NO_COLOR and capability detection apply. paths are cut to the terminal width
 sealed class StatsPrettyWriter(string fullDir) : IResultWriter<StatsResult>
 {
+    const int SIZE_WIDTH = 9;
+    const int GAP = 2;
+    const string DIR_LABEL = "dir  ";
+
     public void Write(StatsResult result, TimeSpan elapsed)
     {
-        Terminal.WriteMarkup($"[dim]{"dir",-7}[/] ");
+        var width = Terminal.Size.Columns;
+        Terminal.WriteMarkup($"[dim]{DIR_LABEL}[/]");
         Terminal.BeginLink(new Uri(fullDir).AbsoluteUri);
-        Terminal.Write(result.Dir);
+        Terminal.Write(TextFit.KeepEnd(ControlChars.Clean(result.Dir), width - DIR_LABEL.Length - 1));
         Terminal.EndLink();
         Terminal.WriteLine();
-        Terminal.WriteMarkupLine($"[dim]{"files",-7}[/] [bold]{result.Files:N0}[/]");
-        Terminal.WriteMarkupLine($"[dim]{"size",-7}[/] [bold]{Durations.Size(result.Bytes)}[/] [dim]{Durations.Format(elapsed)}[/]");
+
+        if (result.Largest.Count > 0)
+        {
+            Terminal.WriteLine();
+        }
+
         foreach (var file in result.Largest)
         {
-            Terminal.WriteMarkupLine($"[dim]{Durations.Size(file.Bytes),9}[/]  {file.Path}");
+            var path = MarkupText.Escape(TextFit.KeepEnd(file.Path, width - SIZE_WIDTH - GAP - 1));
+            Terminal.WriteMarkupLine($"[dim]{Durations.Size(file.Bytes),SIZE_WIDTH}[/]{new string(' ', GAP)}{path}");
         }
+
+        Terminal.WriteLine();
+        var files = Durations.Plural(result.Files, "file");
+        Terminal.WriteMarkupLine($"[green]✓[/] [bold]{files}[/], {Durations.Size(result.Bytes)} [dim]in {Durations.Format(elapsed)}[/]");
     }
 }

@@ -2,6 +2,10 @@ namespace Starter.Shared.Output;
 
 public static class Durations
 {
+    const long KB = 1024;
+    const long MB = KB * 1024;
+    const long GB = MB * 1024;
+
     public static string Format(TimeSpan elapsed) => elapsed.TotalSeconds switch
     {
         < 1 => $"{elapsed.TotalMilliseconds:0}ms",
@@ -11,10 +15,16 @@ public static class Durations
 
     public static string Size(long bytes) => bytes switch
     {
-        < 1024 => $"{bytes} B",
-        < 1024 * 1024 => $"{bytes / 1024.0:0.0} KB",
-        _ => $"{bytes / (1024.0 * 1024):0.0} MB",
+        < KB => $"{bytes} B",
+        < MB => $"{bytes / (double)KB:0.0} KB",
+        < GB => $"{bytes / (double)MB:0.0} MB",
+        _ => $"{bytes / (double)GB:0.0} GB",
     };
+
+    // 1,234 so a big count is readable at a glance
+    public static string Count(long count) => count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+
+    public static string Plural(long count, string singular) => count == 1 ? $"{count} {singular}" : $"{Count(count)} {singular}s";
 
     public static string Age(TimeSpan age) => age.TotalMinutes switch
     {

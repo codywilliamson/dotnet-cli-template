@@ -21,7 +21,7 @@ public sealed class Checklist(IReporter reporter)
         catch (Exception e)
         {
             Problems++;
-            reporter.Error(e.Message, (e as PrefixException)?.Hint);
+            reporter.Error($"{AppInfo.NAME}: {e.Message}", (e as PrefixException)?.Hint);
         }
     }
 }
