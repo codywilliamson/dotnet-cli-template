@@ -58,14 +58,17 @@ jobs:
         with:
           subject-path: artifacts/nupkg/*.nupkg
 
-      # trusted publishing: exchanges the job's OIDC token for a short-lived api key
+      # trusted publishing: exchanges the job's OIDC token for a short-lived api key.
+      # both nuget steps skip until the NUGET_USER repo variable exists.
       - name: nuget login
         id: login
+        if: vars.NUGET_USER != ''
         uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
         with:
           user: ${{ vars.NUGET_USER }}
 
       - name: push to nuget.org
+        if: vars.NUGET_USER != ''
         env:
           NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
         run: dotnet nuget push "artifacts/nupkg/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate

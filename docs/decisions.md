@@ -14,7 +14,7 @@ Each workflow sets `permissions: contents: read` at the top. Jobs that need more
 
 ## NuGet trusted publishing, no API key
 
-`NuGet/login` exchanges the job's GitHub OIDC token for a short-lived API key, so there is no long-lived secret to leak or rotate. The publish job runs in the `nuget` environment, and the trusted publisher policy on nuget.org is bound to this repo, the `release-please.yml` workflow and that environment. The NuGet username is not secret and lives in the repo variable `NUGET_USER`.
+`NuGet/login` exchanges the job's GitHub OIDC token for a short-lived API key, so there is no long-lived secret to leak or rotate. The publish job runs in the `nuget` environment, and the trusted publisher policy on nuget.org is bound to this repo, the `release-please.yml` workflow and that environment. The NuGet username is not secret and lives in the repo variable `NUGET_USER`. While that variable is unset the login and push steps skip, so a release still ships as a GitHub release with the attested nupkg attached, and NuGet publishing turns on when the variable is set.
 
 ## Provenance on the package
 
