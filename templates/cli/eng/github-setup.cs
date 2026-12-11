@@ -1,4 +1,5 @@
 #!/usr/bin/env dotnet
+#:property RestorePackagesWithLockFile=false
 #:property InvariantGlobalization=true
 
 // configures the github repo through the gh cli. safe to run again.
@@ -25,7 +26,8 @@ static class SetupApp
 
         Configures the GitHub repo through the gh cli: labels, private vulnerability
         reporting, secret scanning and push protection, dependabot alerts and security
-        updates, and a ruleset on the default branch that requires a pull request and
+        updates, Actions permission to create and approve pull requests (release-please
+        needs it), and a ruleset on the default branch that requires a pull request and
         the ci check. Repo admins can bypass it (bypass_mode always), which is how the
         owner merges a release PR that was opened with the default GITHUB_TOKEN, which
         does not trigger ci. Needs gh logged in with admin rights. Safe to run again.
@@ -74,6 +76,7 @@ static class SetupApp
         Guard(report, "secret scanning", steps.SecretScanning);
         Guard(report, "dependabot alerts", steps.DependabotAlerts);
         Guard(report, "dependabot security updates", steps.DependabotSecurityUpdates);
+        Guard(report, "actions can approve pull requests", steps.ActionsPullRequestPermission);
         Guard(report, $"ruleset on {options.Branch}", steps.BranchRuleset);
 
         return report.Finish();
@@ -403,6 +406,37 @@ sealed class RepoSteps(Gh gh, StepReport report, SetupApp.SetupOptions options)
             }
         }
         Finish(STEP, gh.Mutate(["api", "--method", "PUT", path]));
+    }
+
+    // release-please opens its PR with GITHUB_TOKEN, which fails with "GitHub Actions is not permitted
+    // to create or approve pull requests" until this is on. the endpoint takes both fields, so keep the current default.
+    public void ActionsPullRequestPermission()
+    {
+        const string STEP = "actions can approve pull requests";
+        const string FALLBACK_DEFAULT = "read";
+        var path = $"repos/{repo}/actions/permissions/workflow";
+        var defaultPermissions = FALLBACK_DEFAULT;
+        if (!gh.DryRun)
+        {
+            var state = gh.Run(["api", path]);
+            if (!state.Success)
+            {
+                report.Failed(STEP, state.Reason);
+                return;
+            }
+            using var doc = JsonDocument.Parse(state.Output);
+            if (ReadBool(state.Output, "can_approve_pull_request_reviews"))
+            {
+                report.Ok(STEP);
+                return;
+            }
+            if (doc.RootElement.TryGetProperty("default_workflow_permissions", out var current) && current.GetString() is { Length: > 0 } value)
+            {
+                defaultPermissions = value;
+            }
+        }
+        var body = $"{{\"default_workflow_permissions\":\"{defaultPermissions}\",\"can_approve_pull_request_reviews\":true}}";
+        Finish(STEP, gh.Mutate(["api", "--method", "PUT", path, "--input", "-"], body));
     }
 
     public void BranchRuleset()
