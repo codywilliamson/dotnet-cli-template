@@ -2,7 +2,7 @@
   <PropertyGroup>
     <PackageType>Template</PackageType>
     <PackageId>Spectacl3.Templates</PackageId>
-    <Version>0.2.0</Version>
+    <Version>0.2.1</Version>
     <Title>Spectacl3 Templates</Title>
     <Authors>Cody Williamson</Authors>
     <Description>dotnet new templates for spectacl3 NativeAOT CLIs (s3-cli) and single-file scripts (s3-script).</Description>

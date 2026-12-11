@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/codywilliamson/dotnet-cli-template/compare/dotnet-cli-template-v0.2.0...dotnet-cli-template-v0.2.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* github-setup gaps that broke the first release ([#3](https://github.com/codywilliamson/dotnet-cli-template/issues/3)) ([041535c](https://github.com/codywilliamson/dotnet-cli-template/commit/041535cba852eb95e2227f2c92fad54b64c3bf23))
+
 ## [0.2.0](https://github.com/codywilliamson/dotnet-cli-template/compare/dotnet-cli-template-v0.1.0...dotnet-cli-template-v0.2.0) (2026-12-10)
 
 
