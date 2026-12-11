@@ -98,7 +98,7 @@ artifacts/publish/widget stats .
 dotnet run eng/github-setup.cs -- --dry-run # then without --dry-run once the repo is on GitHub
 ```
 
-`eng/github-setup.cs` syncs the labels and turns on private vulnerability reporting, secret scanning with push protection, dependabot and a ruleset on main that requires the `ci` check. It is safe to run again.
+`eng/github-setup.cs` syncs the labels and turns on private vulnerability reporting, secret scanning with push protection, dependabot, the Actions permission release-please needs to open its PR, and a ruleset on main that requires the `ci` check. It is safe to run again.
 
 Every workflow in the scaffold pins its actions to a commit SHA, starts from `permissions: contents: read` and passes [zizmor](https://github.com/zizmorcore/zizmor) and actionlint with no findings. This repo's CI lints them on every push.
 

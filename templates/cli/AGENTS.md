@@ -76,7 +76,7 @@ Run from an agent (`--agent`, `CLAUDECODE`, any `CODEX_`-prefixed variable or a 
 
 ## Repo setup
 
-`dotnet run eng/github-setup.cs -- --dry-run` prints what it would change, and `dotnet run eng/github-setup.cs` applies it through the `gh` CLI: labels from `.github/labels.yml`, private vulnerability reporting, secret scanning with push protection, Dependabot alerts and security updates, and a ruleset on `main` that requires a pull request and the `ci` check, with a bypass for repo admins. It is idempotent, so run it again after editing the labels. It needs `gh` logged in with admin rights on the repo. Agents should only run it with `--dry-run` unless the owner asks.
+`dotnet run eng/github-setup.cs -- --dry-run` prints what it would change, and `dotnet run eng/github-setup.cs` applies it through the `gh` CLI: labels from `.github/labels.yml`, private vulnerability reporting, secret scanning with push protection, Dependabot alerts and security updates, permission for Actions to create and approve pull requests (release-please needs it), and a ruleset on `main` that requires a pull request and the `ci` check, with a bypass for repo admins. It is idempotent, so run it again after editing the labels. It needs `gh` logged in with admin rights on the repo. Agents should only run it with `--dry-run` unless the owner asks.
 <!--#if (release)-->
 
 Release PRs opened by release-please with the default `GITHUB_TOKEN` do not trigger `ci`, so the required check never reports on them. The owner merges them with the admin bypass, or sets a PAT or GitHub App token on the release-please step.
