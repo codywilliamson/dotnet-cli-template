@@ -11,6 +11,9 @@ static class HelpText
         "  starter stats .",
         "  starter stats src --json",
         "  starter stats . --limit 0 --agent",
+//#if (release)
+        "  starter update                 replace this starter with the latest release",
+//#endif
         "  starter skill > ~/.claude/skills/starter/SKILL.md",
         "",
         EXIT_CODES,
@@ -27,6 +30,14 @@ static class HelpText
         ],
         ["doctor"] = ["starter doctor                  check dotnet and git, exit 1 on a problem",
             "starter doctor --json           one json line per check, then a done line"],
+//#if (release)
+        ["update"] =
+        [
+            "starter update --check          current and latest version, no download",
+            "starter update                  ask, then replace this install with the latest release",
+            "starter update --yes --json     no question, one json object with the result",
+        ],
+//#endif
         ["skill"] = ["starter skill > ~/.claude/skills/starter/SKILL.md"],
         ["help"] = ["starter help stats"],
     };

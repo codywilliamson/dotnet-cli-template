@@ -8,7 +8,7 @@
   ],
   "identity": "Spectacl3.Templates.Cli",
   "name": "Spectacl3 CLI",
-  "description": "NativeAOT .NET CLI: XenoAtom.CommandLine, pretty/plain/json output, TUnit tests, build.cs loop. Optional e2e suite, MCP server, release workflows and OSS community and security files.",
+  "description": "NativeAOT .NET CLI: XenoAtom.CommandLine, pretty/plain/json output, TUnit tests, build.cs loop. Optional e2e suite, MCP server, release workflows with one-line install scripts and `update`, and OSS community and security files.",
   "shortName": "s3-cli",
   "tags": {
     "language": "C#",
@@ -33,7 +33,7 @@
       "type": "parameter",
       "datatype": "bool",
       "defaultValue": "true",
-      "description": "Add release-please config and the release and publish workflows."
+      "description": "Add release-please config, the release and publish workflows, the install.ps1 and install.sh one-line install scripts, and the `starter update` command."
     },
     "oss": {
       "type": "parameter",
@@ -124,7 +124,14 @@
             "release-please-config.json",
             ".release-please-manifest.json",
             ".github/workflows/release-please.yml",
-            ".github/workflows/publish.yml"
+            ".github/workflows/publish.yml",
+            "install.ps1",
+            "install.sh",
+            "src/Starter/Features/Update/**",
+            "src/Starter/Shared/Json/ReleaseInfo.cs",
+            "src/Starter/Shared/Json/UpdateLine.cs",
+            "tests/Starter.Tests/Update/**",
+            "tests/Starter.E2E/Cli/UpdateTests.cs"
           ]
         },
         {

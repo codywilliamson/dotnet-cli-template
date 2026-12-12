@@ -8,6 +8,9 @@ Reference for every command, flag and output mode. Behavior described here is th
 |---|---|
 | `starter stats <dir>` | Count the files under a directory, add up their size and list the largest. |
 | `starter doctor` | Check that `dotnet` and `git` are installed, with a fix for each failure. Add `--json` for one line per check. |
+<!--#if (release)-->
+| `starter update` | Replace this install with the latest GitHub release. The only command that uses the network. |
+<!--#endif-->
 <!--#if (mcp)-->
 | `starter mcp` | Run the stdio MCP server. |
 <!--#endif-->
@@ -19,13 +22,28 @@ Reference for every command, flag and output mode. Behavior described here is th
 | flag | commands | meaning |
 |---|---|---|
 | `--limit <n>` | `stats` | List the largest `n` files. Default 20, `0` for all. Anything else is a usage error. |
+<!--#if (release)-->
+| `--check` | `update` | Report the current and latest version and stop. No download, exit 0 whether or not an update exists. |
+| `--yes` | `update` | Skip the confirmation question. Without a terminal, or in agent mode, update refuses to run without it. |
+| `--force` | `update` | Update a dev build (version `0.0.0`), which otherwise refuses. |
+| `--json` | `stats`, `doctor`, `update` | JSON on stdout, one object per line. Errors go to stderr as JSON. |
+<!--#else-->
 | `--json` | `stats`, `doctor` | JSON on stdout, one object per line. Errors go to stderr as JSON. |
+<!--#endif-->
 | `--agent` | all | Force agent mode, even without an agent env var. |
 | `--plain` | all | Plain output even on a terminal. |
 | `--verbose` | all | Show child process output on stderr and turn live widgets off. |
 | `--help` | all | One screen: usage, flags, examples and the exit codes. Every command has its own examples. |
 | `--version` | root | Print the version and the runtime identifier: `0.1.0 (win-x64)`. The first word is the version. |
 
+<!--#if (release)-->
+## Environment
+
+| variable | meaning |
+|---|---|
+| `STARTER_RELEASES_URL` | For tests. The full url `update` fetches the latest-release json from, instead of `https://api.github.com/repos/codywilliamson/starter/releases/latest`. When set, only plain http to loopback addresses is accepted, redirects included. |
+
+<!--#endif-->
 ## Output modes
 
 | mode | when | shape |
@@ -75,23 +93,55 @@ In json mode an expected failure prints this to stderr instead of text. `hint` i
 
 Errors from the argument parser itself (a missing positional, an unknown flag) are text on stderr, still exit 2.
 
+<!--#if (release)-->
+### update
+
+`starter update` asks GitHub for the latest release (`GET` with a `User-Agent: starter/<version>` header, no auth, nothing else about you or the machine), and compares its tag with the running version. If the tag is not newer it prints the result and exits 0. `--check` stops there too, when a newer release exists.
+
+Otherwise it picks the archive for the running runtime id (`starter-<version>-win-x64.zip`, `-linux-x64.tar.gz` or `-osx-arm64.tar.gz`; any other id is exit 1 with a hint to download by hand), downloads it and its `.sha256` next to it, and checks the hash. A missing, malformed or mismatching checksum is exit 1 and nothing is installed. Only https urls on GitHub's hosts are followed (`api.github.com`, `github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`), redirects included, at most 5 by hand. Each fetch has a 5 minute limit and a size cap (archive 64 MB, 256 MB unpacked), and archive entries that are links, special files or outside the unpack folder are refused.
+
+It installs next to the running exe. The archive is unpacked into a hidden folder in that directory, then each file is swapped in: a leftover `<name>.old` is deleted, the existing file is renamed to `<name>.old`, the new one is moved in. A failure at any step renames everything back. Windows lets a running exe be renamed but not overwritten, which is why it renames first. The `.old` files stay until the next `update` run of any outcome (up to date, `--check` or updating) deletes them, and a locked one is left quietly. When an old copy is locked because a running copy still holds it, the current file is renamed to `<name>.old.<n>` instead. A dev build, or a process that is not the `starter` executable, is not updated.
+
+On a terminal update asks before replacing. `--yes` skips the question. In agent mode or without a terminal, no `--yes` is exit 2 with the hint `try: starter update --yes`.
+
+Plain mode prints one line, `update <status> <current> <latest>`, where status is `up_to_date`, `available` (`--check` only) or `updated`. After a successful update a note on stderr says a running `starter` keeps the old version until restarted. `--json` prints one object:
+
+```json
+{"asset":"starter-1.5.2-win-x64.zip","current":"1.5.1","files":1,"latest":"1.5.2","status":"updated"}
+```
+
+`asset` and `files` (how many files were installed) are omitted unless status is `updated`. Agent mode adds the footer `update: 1.5.1 -> 1.5.2, 2.3s`.
+
+<!--#endif-->
 ### Errors
 
 Text mode prints `starter: message` to stderr, naming the value that was wrong, then one indented line with the hint. The hint carries its own label: `try: starter stats .` is a literal next command, `fix: install git from https://git-scm.com` says how to repair a missing tool. A failed `doctor` check prints its message and fix the same way.
 
 ### Prompts
 
-Nothing blocks on input. A command that needs confirmation (`RunContext.Confirm`) asks only on a terminal. With redirected stdin or in agent mode it exits 2 with the hint `try: starter <command> --yes`. Declining on a terminal exits 4. The example commands do not need confirmation, so no end-to-end test covers this path, and `RunContextTests` covers it as a unit.
+Nothing blocks on input. A command that needs confirmation (`RunContext.Confirm`) asks only on a terminal. With redirected stdin or in agent mode it exits 2 with the hint `try: starter <command> --yes`. Declining on a terminal exits 4. <!--#if (release)-->
+`update` is the one command that asks, and an end-to-end test covers the agent-mode refusal. `RunContextTests` covers the rest as a unit.
+<!--#else-->
+The example commands do not need confirmation, so no end-to-end test covers this path, and `RunContextTests` covers it as a unit.
+<!--#endif-->
 
 ## Exit codes
 
 | code | meaning |
 |---|---|
 | 0 | Success. |
+<!--#if (release)-->
+| 1 | A command ran and failed, for example a `doctor` check, or `update` failing to fetch, verify or install. |
+<!--#else-->
 | 1 | A command ran and failed, for example a `doctor` check. |
+<!--#endif-->
 | 2 | Usage error: bad arguments, unknown command, a directory that does not exist, a missing `--yes`. |
 | 3 | Cancelled with ctrl+c. |
+<!--#if (release)-->
+| 4 | Declined a confirmation (`update`'s question on a terminal). |
+<!--#else-->
 | 4 | Declined a confirmation. |
+<!--#endif-->
 
 ## Agent skill
 

@@ -14,7 +14,11 @@ public static class PrefixProcess
 
     static readonly string[] AgentEnvVars = ["CLAUDECODE", "CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED"];
 
+//#if (release)
+    public static ProcessStartInfo StartInfo(string[] args, bool agent = false, IReadOnlyDictionary<string, string>? environment = null)
+//#else
     public static ProcessStartInfo StartInfo(string[] args, bool agent = false)
+//#endif
     {
         var psi = new ProcessStartInfo(NativeExe.Path, args)
         {
@@ -31,6 +35,12 @@ public static class PrefixProcess
         {
             psi.Environment["CLAUDECODE"] = "1";
         }
+//#if (release)
+        foreach (var (name, value) in environment ?? new Dictionary<string, string>())
+        {
+            psi.Environment[name] = value;
+        }
+//#endif
         return psi;
     }
 
