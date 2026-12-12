@@ -16,6 +16,12 @@ static class TestEnv
             StdinRedirected: false,
             name => map.GetValueOrDefault(name),
             TimeProvider.System,
+//#if (release)
+            "0.0.0",
+            ProcessPath: null,
+            RuntimeId: "win-x64");
+//#else
             "0.0.0");
+//#endif
     }
 }

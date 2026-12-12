@@ -122,6 +122,9 @@ public class OutputSnapshotTests
     [Test, NotInParallel(InProcess.CONSOLE)]
     [Arguments("stats")]
     [Arguments("doctor")]
+//#if (release)
+    [Arguments("update")]
+//#endif
     public async Task Every_command_help_ends_with_examples_and_exit_codes(string command)
     {
         var run = await InProcess.RunAsync(TestEnv.Create(stdoutRedirected: true), command, "--help");

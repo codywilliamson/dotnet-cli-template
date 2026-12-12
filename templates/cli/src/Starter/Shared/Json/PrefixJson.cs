@@ -10,6 +10,10 @@ namespace Starter.Shared.Json;
 [JsonSerializable(typeof(ErrorLine))]
 [JsonSerializable(typeof(StepLine))]
 [JsonSerializable(typeof(DoneLine))]
+//#if (release)
+[JsonSerializable(typeof(ReleaseInfo))]
+[JsonSerializable(typeof(UpdateLine))]
+//#endif
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]

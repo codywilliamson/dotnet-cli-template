@@ -2,6 +2,9 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using Starter.Features.Doctor;
 using Starter.Features.Stats;
+//#if (release)
+using Starter.Features.Update;
+//#endif
 //#if (mcp)
 using Starter.Mcp;
 //#endif
@@ -60,6 +63,9 @@ public sealed class PrefixApp(CliEnvironment env, CancellationToken ct)
             BLANK_LINE,
             Stats(),
             Doctor(),
+//#if (release)
+            Update(),
+//#endif
 //#if (mcp)
             Mcp(),
 //#endif
@@ -94,6 +100,23 @@ public sealed class PrefixApp(CliEnvironment env, CancellationToken ct)
         [],
         (run, token) => new DoctorCommand(run).RunAsync(new DoctorOptions(), token),
         json: true);
+//#if (release)
+
+    Command Update()
+    {
+        var check = false;
+        var yes = false;
+        var force = false;
+        return Define("update", "Replace this starter with the latest release (the only command that uses the network)",
+            [
+                new Opt("check", "Only report the current and latest version, download nothing", _ => check = true),
+                new Opt("yes", "Skip the confirmation question", _ => yes = true),
+                new Opt("force", "Update a dev build (version 0.0.0)", _ => force = true),
+            ],
+            (run, token) => new UpdateCommand(run).RunAsync(new UpdateOptions(check, yes, force), token),
+            json: true);
+    }
+//#endif
 //#if (mcp)
 
     Command Mcp() => Define("mcp", "Run the stdio MCP server",

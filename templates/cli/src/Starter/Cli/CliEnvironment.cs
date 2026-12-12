@@ -1,4 +1,7 @@
 using System.Reflection;
+//#if (release)
+using System.Runtime.InteropServices;
+//#endif
 
 namespace Starter.Cli;
 
@@ -9,7 +12,13 @@ public sealed record CliEnvironment(
     bool StdinRedirected,
     Func<string, string?> GetVariable,
     TimeProvider Clock,
+//#if (release)
+    string Version,
+    string? ProcessPath,
+    string RuntimeId)
+//#else
     string Version)
+//#endif
 {
     public static CliEnvironment FromProcess() => new(
         Environment.CurrentDirectory,
@@ -17,5 +26,11 @@ public sealed record CliEnvironment(
         Console.IsInputRedirected,
         Environment.GetEnvironmentVariable,
         TimeProvider.System,
+//#if (release)
+        typeof(CliEnvironment).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion,
+        Environment.ProcessPath,
+        RuntimeInformation.RuntimeIdentifier);
+//#else
         typeof(CliEnvironment).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion);
+//#endif
 }

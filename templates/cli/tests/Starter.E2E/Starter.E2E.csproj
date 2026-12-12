@@ -5,4 +5,10 @@
   <ItemGroup>
     <PackageReference Include="TUnit" />
   </ItemGroup>
+<!--#if (release)-->
+  <ItemGroup>
+    <!-- the loopback release server lives with the unit tests, which also drive `update` in process -->
+    <Compile Include="..\Starter.Tests\Update\FakeRelease.cs" Link="FakeRelease.cs" />
+  </ItemGroup>
+<!--#endif-->
 </Project>

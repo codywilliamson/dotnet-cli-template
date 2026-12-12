@@ -11,6 +11,9 @@ A small native CLI. Output is built for agents: plain text with no escape codes,
 
 - `starter stats <dir>` counts the files under a directory, adds up their size and lists the largest ones.
 - `starter doctor` checks that `dotnet` and `git` are installed. Exit 1 means a check failed and the error says how to fix it. `--json` prints one object per check.
+<!--#if (release)-->
+- `starter update` replaces this starter with the latest GitHub release, next to the running exe. It is the only command that uses the network. `--check` only reports current and latest (exit 0 either way), `--yes` skips the question. Under an agent it needs `--yes`, otherwise exit 2. A running starter keeps the old version until restarted.
+<!--#endif-->
 - `starter help <command>` is the same as `starter <command> --help`: flags, examples and exit codes.
 - `starter skill` prints this file.
 <!--#if (mcp)-->
@@ -19,8 +22,15 @@ A small native CLI. Output is built for agents: plain text with no escape codes,
 
 ## Flags
 
+<!--#if (release)-->
+- `--json` (stats, doctor, update) prints JSON on stdout, one object per line. Errors go to stderr as JSON.
+<!--#else-->
 - `--json` (stats, doctor) prints JSON on stdout, one object per line. Errors go to stderr as JSON.
+<!--#endif-->
 - `--limit <n>` (stats) lists the largest `n` files, default 20, `0` for all.
+<!--#if (release)-->
+- `--check`, `--yes`, `--force` (update). `starter update --json` prints `{"asset","current","files","latest","status"}`, status being `up_to_date`, `available` or `updated`; `asset` and `files` only when updated.
+<!--#endif-->
 - `--agent` forces agent output. `CLAUDECODE`, `CODEX_SANDBOX` and `CODEX_SANDBOX_NETWORK_DISABLED` env vars switch it on by itself.
 - `--plain` forces plain output, `--verbose` streams child output to stderr.
 
@@ -54,7 +64,11 @@ In text mode the same failure is two lines on stderr: `starter: directory 'nope'
 | code | meaning |
 |---|---|
 | 0 | success |
+<!--#if (release)-->
+| 1 | a command ran and failed, for example an update that could not be verified |
+<!--#else-->
 | 1 | a command ran and failed |
+<!--#endif-->
 | 2 | usage error, the hint names the fix |
 | 3 | cancelled |
 | 4 | declined a confirmation |
@@ -68,4 +82,8 @@ starter stats .
 starter stats src --json
 starter stats . --limit 0 --agent
 starter doctor
+<!--#if (release)-->
+starter update --check
+starter update --yes
+<!--#endif-->
 ```
