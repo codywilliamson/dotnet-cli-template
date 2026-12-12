@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/codywilliamson/dotnet-cli-template/compare/dotnet-cli-template-v0.2.1...dotnet-cli-template-v0.3.0) (2026-12-12)
+
+
+### Features
+
+* installer and self-updater in the cli template ([#5](https://github.com/codywilliamson/dotnet-cli-template/issues/5)) ([24ec7d3](https://github.com/codywilliamson/dotnet-cli-template/commit/24ec7d30ecdd9d61d450f50bf65558f151b0bdb0))
+
 ## [0.2.1](https://github.com/codywilliamson/dotnet-cli-template/compare/dotnet-cli-template-v0.2.0...dotnet-cli-template-v0.2.1) (2026-12-11)
 
 
