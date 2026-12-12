@@ -23,7 +23,21 @@ starter: directory 'nope' does not exist
 ## Install
 
 <!--#if (release)-->
-Download the archive for your platform from the [latest release](https://github.com/codywilliamson/starter/releases/latest), unpack it and put `starter` on your PATH.
+Install the latest release for your user, no admin or root:
+
+```powershell
+irm https://raw.githubusercontent.com/codywilliamson/starter/main/install.ps1 | iex
+```
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/codywilliamson/starter/main/install.sh | sh
+```
+
+Both look up the latest release, download the archive and its `.sha256`, refuse to install if the hash doesn't match, and print `starter --version`. The hash comes from the same release as the archive, so it catches a corrupted or truncated download, not a compromised release<!--#if (oss)-->; for that, verify the archive's attestation (below)<!--#endif-->. Windows on ARM gets the x64 build, which runs under emulation. On Windows it goes to `%LOCALAPPDATA%\Programs\starter` and that folder is added to your user PATH. On Linux and macOS it goes to `~/.local/share/starter` with a symlink at `~/.local/bin/starter`, and you get a hint if that folder isn't on your PATH (your shell rc files are never edited). Set `STARTER_INSTALL_DIR` to put it elsewhere and `STARTER_VERSION` to pin a release. If starter is already there the script stops and points you to `starter update`; `STARTER_FORCE=1` reinstalls over it, and `STARTER_NO_PATH=1` (Windows) skips the PATH edit. Read the scripts first if you like: [install.ps1](install.ps1), [install.sh](install.sh).
+
+Upgrade later with `starter update` (`starter update --check` only looks).
+
+To install by hand, download the archive for your platform from the [latest release](https://github.com/codywilliamson/starter/releases/latest), unpack it and put `starter` on your PATH.
 
 | platform | archive |
 |---|---|
