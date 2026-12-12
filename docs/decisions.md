@@ -2,6 +2,12 @@
 
 Settled choices for this repo, with the evidence. Reopen one only with new evidence.
 
+## Installer and updater ride on the release flag
+
+`install.ps1`, `install.sh` and `<name> update` all download the archives and `.sha256` files that `publish.yml` uploads, so without the release flag they have nothing to read. They ship with `--release` (default on) and drop with `--release false`. A separate flag would add an invalid combination (update on, release off) and a fifth combination to `build.cs test`, for no scaffold that wants one without the other. The `!release` modifier in `template.json` lists the scripts and the update sources, tests and fakes.
+
+Evidence: ported from muster, where they shipped as v1.6.x and were run against live releases on win-x64 (install into a scratch dir, `--version`, second run refused with the `update` hint).
+
 ## Pin every action to a full commit SHA
 
 Tags are mutable; a compromised or force-moved tag runs attacker code with the job's token. Every `uses:` is a 40-char SHA with a `# vX.Y.Z` comment, and dependabot's github-actions ecosystem updates both together. zizmor's `unpinned-uses` audit enforces it: it reported 7 errors on the unpinned template workflows and 0 on the pinned ones in this repo.

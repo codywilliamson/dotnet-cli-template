@@ -83,7 +83,7 @@ The name becomes the namespace, project and folder names. The exe and command na
 |---|---|---|
 | `--e2e` | `true` | `tests/<Name>.E2E`, which drives the published native exe |
 | `--mcp` | `false` | `<name> mcp`, a stdio MCP server on `ModelContextProtocol.Core` |
-| `--release` | `true` | release-please, plus a publish workflow that builds win-x64, linux-x64 and osx-arm64 archives with SHA256 files and build provenance attestations |
+| `--release` | `true` | release-please, plus a publish workflow that builds win-x64, linux-x64 and osx-arm64 archives with SHA256 files and build provenance attestations, plus `install.ps1` and `install.sh` one-line installers and a `<name> update` command that read those archives |
 | `--oss` | `true` | LICENSE, SECURITY, CONTRIBUTING, code of conduct, issue forms, PR template, CODEOWNERS, labels, dependabot, CodeQL, dependency review, OpenSSF Scorecard and `eng/github-setup.cs` |
 | `--author` | `Cody Williamson` | copyright holder and package author |
 | `--owner` | `codywilliamson` | GitHub owner used in links and CODEOWNERS |
