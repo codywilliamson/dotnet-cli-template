@@ -131,7 +131,8 @@
             "src/Starter/Shared/Json/ReleaseInfo.cs",
             "src/Starter/Shared/Json/UpdateLine.cs",
             "tests/Starter.Tests/Update/**",
-            "tests/Starter.E2E/Cli/UpdateTests.cs"
+            "tests/Starter.E2E/Cli/UpdateTests.cs",
+            "tests/Starter.E2E/Cli/InstallScriptTests.cs"
           ]
         },
         {

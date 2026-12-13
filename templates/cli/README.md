@@ -33,7 +33,28 @@ irm https://raw.githubusercontent.com/codywilliamson/starter/main/install.ps1 | 
 curl -fsSL https://raw.githubusercontent.com/codywilliamson/starter/main/install.sh | sh
 ```
 
-Both look up the latest release, download the archive and its `.sha256`, refuse to install if the hash doesn't match, and print `starter --version`. The hash comes from the same release as the archive, so it catches a corrupted or truncated download, not a compromised release<!--#if (oss)-->; for that, verify the archive's attestation (below)<!--#endif-->. Windows on ARM gets the x64 build, which runs under emulation. On Windows it goes to `%LOCALAPPDATA%\Programs\starter` and that folder is added to your user PATH. On Linux and macOS it goes to `~/.local/share/starter` with a symlink at `~/.local/bin/starter`, and you get a hint if that folder isn't on your PATH (your shell rc files are never edited). Set `STARTER_INSTALL_DIR` to put it elsewhere and `STARTER_VERSION` to pin a release. If starter is already there the script stops and points you to `starter update`; `STARTER_FORCE=1` reinstalls over it, and `STARTER_NO_PATH=1` (Windows) skips the PATH edit. Read the scripts first if you like: [install.ps1](install.ps1), [install.sh](install.sh).
+Both look up the latest release, download the archive and its `.sha256`, refuse to install if the hash doesn't match, and print `starter --version`. The hash comes from the same release as the archive, so it catches a corrupted or truncated download, not a compromised release<!--#if (oss)-->; for that, verify the archive's attestation (below)<!--#endif-->. Windows on ARM gets the x64 build, which runs under emulation. Read the scripts first if you like: [install.ps1](install.ps1), [install.sh](install.sh).
+
+On Windows, `install.ps1` goes to `%LOCALAPPDATA%\Programs\starter` and adds that folder to your user PATH. It is safe to run again: the same version is a no-op that still makes sure PATH is set, and a different version (older or newer) is installed over the current one, even while `starter` is running. It prints a title, one line per step (`resolve`, `download`, `verify`, `install`, `path`, `check`) and the commands to try next. Output is plain on CI, when redirected or without VT support, and agent mode (`CLAUDECODE`, `CODEX_SANDBOX`) adds a one-line summary on stderr. It works in Windows PowerShell 5.1 and PowerShell 7, and it never closes your shell: a failure prints the reason and sets `$LASTEXITCODE` (exit 1, or 2 for bad arguments when run as a file).
+
+Options, as parameters or environment variables (a parameter wins), when you run it as a scriptblock or a file:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/codywilliamson/starter/main/install.ps1))) -Version 1.2.3 -Force
+.\install.ps1 -Uninstall
+```
+
+| parameter | variable | meaning |
+|---|---|---|
+| `-Version 1.2.3` | `STARTER_VERSION` | Pin a release instead of the latest. |
+| `-InstallDir <dir>` | `STARTER_INSTALL_DIR` | Install somewhere else. |
+| `-Force` | `STARTER_FORCE=1` | Reinstall even when that version is already there. |
+| `-NoPath` | `STARTER_NO_PATH=1` | Leave your PATH alone. |
+| `-Uninstall` | | Remove the files, the folder if it is empty, and the PATH entry (unless `-NoPath`, or the folder still holds other files). Running it again is fine. |
+
+Set `GITHUB_TOKEN` to raise GitHub's 60 requests an hour limit. It is sent to `api.github.com` only, never to a download host, and only from PowerShell 7+: Windows PowerShell 5.1 would forward it on a redirect to another host, so it never sends it.
+
+`install.sh` is simpler. On Linux and macOS it goes to `~/.local/share/starter` with a symlink at `~/.local/bin/starter`, and you get a hint if that folder isn't on your PATH (your shell rc files are never edited). `STARTER_INSTALL_DIR` and `STARTER_VERSION` work the same. If starter is already there it stops and points you to `starter update`; `STARTER_FORCE=1` reinstalls over it. It has no uninstall: delete `~/.local/share/starter` and the symlink.
 
 Upgrade later with `starter update` (`starter update --check` only looks).
 
