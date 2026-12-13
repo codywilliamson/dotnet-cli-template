@@ -13,6 +13,15 @@ public class InstallScriptTests
 {
     const byte ESCAPE = 0x1b;
     const string RELEASES_URL = "STARTER_RELEASES_URL";
+    // the module path pwsh 7 exports to its children, asked once
+    static readonly Lazy<string> PwshModulePath = new(() =>
+    {
+        var psi = new ProcessStartInfo(RequireShell("pwsh"), ["-NoProfile", "-NonInteractive", "-Command", "$env:PSModulePath"]) { RedirectStandardOutput = true };
+        using var process = Process.Start(psi)!;
+        var value = process.StandardOutput.ReadToEnd().Trim();
+        process.WaitForExit();
+        return value;
+    });
     const string WIN_RID = "win-x64";
     const string NEW_VERSION = "99.0.0";
     const string MARKER = "-new-build-marker";
@@ -149,6 +158,13 @@ public class InstallScriptTests
         foreach (var name in ScrubbedVariables)
         {
             psi.Environment.Remove(name);
+        }
+
+        // a 5.1 started from pwsh 7 (a terminal, a CI runner) inherits pwsh's module path, which breaks
+        // 5.1's script-module commands such as Get-FileHash. run 5.1 that way so the script can't depend on them
+        if (psi.FileName.EndsWith("powershell.exe", StringComparison.OrdinalIgnoreCase))
+        {
+            psi.Environment["PSModulePath"] = PwshModulePath.Value;
         }
 
         if (release is not null)

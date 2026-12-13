@@ -544,7 +544,11 @@
                 if ($S.Same) { $step.Skip = 'already installed'; return }
                 $expected = ([IO.File]::ReadAllText($S.SumFile).Trim() -split '\s+')[0].ToLowerInvariant()
                 if ($expected -notmatch '^[0-9a-f]{64}$') { throw (Get-Failure 'the .sha256 file is malformed, nothing was installed' "try: see $releasesPage") }
-                $actual = (Get-FileHash -LiteralPath $S.Zip -Algorithm SHA256).Hash.ToLowerInvariant()
+                # not Get-FileHash: on 5.1 it lives in a script module that fails to load when PSModulePath comes from pwsh 7
+                $sha = [Security.Cryptography.SHA256]::Create()
+                $stream = [IO.File]::OpenRead($S.Zip)
+                try { $actual = -join ($sha.ComputeHash($stream) | ForEach-Object { $_.ToString('x2') }) }
+                finally { $stream.Dispose(); $sha.Dispose() }
                 if ($actual -ne $expected) { throw (Get-Failure "sha256 mismatch (expected $expected, got $actual), nothing was installed" "try: run this again, or see $releasesPage") }
                 $step.Detail = 'sha256 ok'
             }
