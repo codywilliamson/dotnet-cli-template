@@ -33,6 +33,10 @@ PROTO="=https"
 OVERRIDE=0
 HTTP_CODE=""
 STRANDED=""
+SWAP_OPEN=0
+EFFECTIVE_URL=""
+NL="
+"
 SAME=0
 OUTCOME="installed"
 REPORTED=""
@@ -269,7 +273,11 @@ die() {
 
 # ---- versions: compared on the numeric core, so 1.10.0 > 1.9.0 and +build or -prerelease do not matter ----
 
-is_version() { printf '%s\n' "$1" | grep -Eq "$VERSION_PATTERN"; }
+# one line only: grep matches per line, so a second line must not rescue a bad first one
+is_version() {
+    case "$1" in *"$NL"*) return 1 ;; esac
+    printf '%s\n' "$1" | grep -Eq "$VERSION_PATTERN"
+}
 
 ver_core() {
     _v=${1#v}
@@ -308,26 +316,53 @@ exe_version() {
     if is_version "$_first"; then printf '%s' "${_first#v}"; fi
 }
 
-# runs `<exe> --version` into EXE_OUT. returns 1 and sets EXE_ERR when it cannot run, fails or hangs
+# `timeout -k` exists on gnu and busybox, not on macOS. probed once
+TIMEOUT_K=""
+have_timeout_k() {
+    if [ -z "$TIMEOUT_K" ]; then
+        if command -v timeout >/dev/null 2>&1 && timeout -k 1 5 true >/dev/null 2>&1; then TIMEOUT_K=1; else TIMEOUT_K=0; fi
+    fi
+    [ "$TIMEOUT_K" = 1 ]
+}
+
+# runs `<exe> --version` into EXE_OUT. returns 1 and sets EXE_ERR when it cannot run, fails or hangs (15 seconds, then killed)
 exe_run() {
     EXE_OUT=""
     EXE_ERR=""
     ensure_work
+    _outfile="$WORK/exe.out"
     _errfile="$WORK/exe.err"
+    _flag="$WORK/exe.timedout"
+    rm -f "$_flag"
     _code=0
-    if command -v timeout >/dev/null 2>&1; then
-        EXE_OUT=$(timeout 15 "$1" --version </dev/null 2>"$_errfile") || _code=$?
+    if have_timeout_k; then
+        timeout -k 2 15 "$1" --version </dev/null >"$_outfile" 2>"$_errfile" || _code=$?
+        if [ "$_code" -eq 124 ] || [ "$_code" -eq 137 ]; then : >"$_flag"; fi
     else
-        EXE_OUT=$("$1" --version </dev/null 2>"$_errfile") || _code=$?
+        # no timeout here: run it in the background with a watcher that kills it after 15 seconds
+        "$1" --version </dev/null >"$_outfile" 2>"$_errfile" &
+        _pid=$!
+        (
+            _i=0
+            while [ "$_i" -lt 15 ]; do sleep 1; _i=$((_i + 1)); done
+            : >"$_flag"
+            kill "$_pid" 2>/dev/null
+            sleep 2
+            kill -9 "$_pid" 2>/dev/null
+        ) >/dev/null 2>&1 </dev/null &
+        _watch=$!
+        { wait "$_pid"; } 2>/dev/null || _code=$?
+        kill "$_watch" 2>/dev/null
+        { wait "$_watch"; } 2>/dev/null
     fi
     if [ "$_code" -ne 0 ]; then
         EXE_ERR="it exited with code $_code"
-        [ "$_code" -ne 124 ] || EXE_ERR="it did not answer within 15 seconds"
+        [ ! -f "$_flag" ] || EXE_ERR="it did not answer within 15 seconds"
         _more=$(head -c 200 "$_errfile" 2>/dev/null | tr '\n' ' ')
         [ -z "$_more" ] || EXE_ERR="$EXE_ERR: $_more"
         return 1
     fi
-    EXE_OUT=$(printf '%s' "$EXE_OUT" | head -n 1)
+    EXE_OUT=$(head -n 1 "$_outfile")
     return 0
 }
 
@@ -336,7 +371,10 @@ ensure_work() {
     WORK=$(mktemp -d "${TMPDIR:-/tmp}/starter-install.XXXXXX") || die "could not create a temp folder" "try: check that ${TMPDIR:-/tmp} is writable"
 }
 
+# shellcheck disable=SC2329 # runs from the exit trap, which shellcheck does not follow
 cleanup() {
+    # an interrupt mid-swap puts the old files back before the record of what moved is deleted
+    if [ "$SWAP_OPEN" = 1 ] && [ -f "$SWAPPED" ]; then swap_undo; fi
     [ -z "$WORK" ] || rm -rf "${WORK:?}"
     [ -z "$STAGE" ] || rm -rf "${STAGE:?}"
     # only an install dir this run created and left empty
@@ -363,34 +401,40 @@ sweep_leftovers() {
 }
 
 # moves every file in $STAGE into $INSTALL_DIR, each replaced file kept as <name>.old until swap_commit.
+# SWAPPED gets one line per file, "1 name" when an old copy was set aside and "0 name" when there was none.
 # on failure it puts everything back itself and returns 1 (STRANDED names what it could not restore)
 swap_in() {
     SWAPPED="$WORK/swapped"
     : >"$SWAPPED"
+    SWAP_OPEN=1
     _ok=1
     for _f in "$STAGE"/*; do
         _n=$(basename "$_f")
+        _aside=0
         if [ -e "$INSTALL_DIR/$_n" ] || [ -L "$INSTALL_DIR/$_n" ]; then
             rm -rf "${INSTALL_DIR:?}/${_n:?}.old"
             mv "$INSTALL_DIR/$_n" "$INSTALL_DIR/$_n.old" || { _ok=0; break; }
+            _aside=1
         fi
         # recorded only once the old copy is aside, so an undo never deletes an original that never moved
-        echo "$_n" >>"$SWAPPED"
+        printf '%s %s\n' "$_aside" "$_n" >>"$SWAPPED"
         mv "$_f" "$INSTALL_DIR/$_n" || { _ok=0; break; }
     done
     [ "$_ok" -eq 1 ] && return 0
     swap_undo
+    SWAP_OPEN=0
     return 1
 }
 
-# puts the old files back (or removes the new ones when there was no old). sets STRANDED to what it could not restore
+# puts the old files back (or removes the new ones when there was no old). only names swapped by this run are touched,
+# so a stale .old of something else is never moved. sets STRANDED to what it could not restore
 swap_undo() {
     STRANDED=""
-    while IFS= read -r _n; do
-        if [ -e "$INSTALL_DIR/$_n.old" ] || [ -L "$INSTALL_DIR/$_n.old" ]; then
+    while read -r _aside _n; do
+        if [ "$_aside" = 1 ] && { [ -e "$INSTALL_DIR/$_n.old" ] || [ -L "$INSTALL_DIR/$_n.old" ]; }; then
             rm -rf "${INSTALL_DIR:?}/${_n:?}"
             mv "$INSTALL_DIR/$_n.old" "$INSTALL_DIR/$_n" || STRANDED="$STRANDED $INSTALL_DIR/$_n.old"
-        else
+        elif [ "$_aside" != 1 ]; then
             rm -rf "${INSTALL_DIR:?}/${_n:?}"
         fi
     done <"$SWAPPED"
@@ -398,27 +442,25 @@ swap_undo() {
 }
 
 swap_commit() {
-    while IFS= read -r _n; do
+    while read -r _aside _n; do
         rm -rf "${INSTALL_DIR:?}/${_n:?}.old"
     done <"$SWAPPED"
+    SWAP_OPEN=0
 }
 
 # ---- network ----
 
-# loopback http only: 127.x.y.z, localhost or [::1], no user info
+# loopback http only. the whole authority must be 127.x.y.z, localhost or [::1] with an optional port, so user info
+# (http://127.0.0.1:80@evil.example/) and anything else odd fails
 is_loopback_url() {
     case "$1" in
+        *"$NL"*) return 1 ;;
         http://*) ;;
         *) return 1 ;;
     esac
     _rest=${1#http://}
     _hostport=${_rest%%/*}
-    case "$_hostport" in
-        "[::1]" | "[::1]:"*) return 0 ;;
-    esac
-    _host=${_hostport%%:*}
-    [ "$_host" = "localhost" ] && return 0
-    printf '%s\n' "$_host" | grep -Eq '^127\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$'
+    printf '%s\n' "$_hostport" | grep -Eq '^(127(\.[0-9]{1,3}){3}|localhost|\[::1\])(:[0-9]{1,5})?$'
 }
 
 download_url_ok() {
@@ -433,21 +475,27 @@ download_url_ok() {
 }
 
 # GET $1 into $2, at most $3 bytes. $4 is a bearer token for the api host, empty for downloads.
-# sets HTTP_CODE. returns curl's exit code. the token goes through a config on stdin, so it never shows in a process list
+# sets HTTP_CODE and EFFECTIVE_URL. returns curl's exit code (99 when an override server redirected off loopback).
+# the token goes through a config on stdin, so it never shows in a process list
 http_get() {
     _cfg=""
     case "$1" in
         https://api.github.com/*) _cfg='header = "Accept: application/vnd.github+json"' ;;
     esac
     if [ -n "${4:-}" ]; then
+        _tok=$(printf '%s' "$4" | sed 's/\\/\\\\/g; s/"/\\"/g')
         _cfg="$_cfg
-header = \"Authorization: Bearer $4\""
+header = \"Authorization: Bearer $_tok\""
     fi
-    HTTP_CODE=$(printf '%s\n' "$_cfg" | curl -K - --proto "$PROTO" --proto-redir "$PROTO" --tlsv1.2 -sL --max-redirs 5 \
+    _out=$(printf '%s\n' "$_cfg" | curl -K - --proto "$PROTO" --proto-redir "$PROTO" --tlsv1.2 -sL --max-redirs 5 \
         --connect-timeout 20 --max-time 600 --max-filesize "$3" -A starter-install \
-        -o "$2" -w '%{http_code}' "$1")
+        -o "$2" -w '%{http_code} %{url_effective}' "$1")
     _rc=$?
+    HTTP_CODE=${_out%% *}
+    EFFECTIVE_URL=${_out#* }
     if [ "$_rc" -eq 0 ] && [ -f "$2" ] && [ "$(file_size "$2")" -gt "$3" ]; then _rc=63; fi
+    # the test seam stays on loopback even through redirects
+    if [ "$_rc" -eq 0 ] && [ "$OVERRIDE" = 1 ] && ! is_loopback_url "$EFFECTIVE_URL"; then _rc=99; fi
     return "$_rc"
 }
 
@@ -457,6 +505,7 @@ curl_reason() {
         7) echo "could not connect" ;;
         28) echo "the request timed out" ;;
         63) echo "the download is larger than the allowed size" ;;
+        99) echo "the server redirected away from loopback" ;;
         35 | 51 | 58 | 59 | 60 | 77 | 80 | 82 | 83 | 90 | 91) echo "the secure connection failed" ;;
         *) echo "the request failed (curl exit $1)" ;;
     esac
@@ -472,6 +521,7 @@ OPT_NO_PATH=""
 UNINSTALL=0
 WANT_HELP=0
 BAD_ARG=""
+BAD_MSG=""
 
 parse_args() {
     while [ $# -gt 0 ]; do
@@ -481,13 +531,13 @@ parse_args() {
             --uninstall) UNINSTALL=1; VERB="uninstall" ;;
             -h | --help) WANT_HELP=1 ;;
             --version | --install-dir)
-                if [ $# -lt 2 ]; then BAD_ARG="$1 (needs a value)"; return 0; fi
+                if [ $# -lt 2 ]; then BAD_ARG=1; BAD_MSG="$1 needs a value"; return 0; fi
                 if [ "$1" = "--version" ]; then OPT_VERSION=$2; else OPT_DIR=$2; fi
                 shift
                 ;;
             --version=*) OPT_VERSION=${1#--version=} ;;
             --install-dir=*) OPT_DIR=${1#--install-dir=} ;;
-            *) BAD_ARG="$1"; return 0 ;;
+            *) BAD_ARG=1; BAD_MSG="unknown argument '$1'"; return 0 ;;
         esac
         shift
     done
@@ -537,7 +587,10 @@ on_path() {
 # a command as it is typed: quoted only when it has characters the shell would treat specially
 shell_word() {
     case "$1" in
-        *[!A-Za-z0-9_./+~-]*) printf "'%s'" "$1" ;;
+        *[!A-Za-z0-9_./+~-]*)
+            _q=$(printf '%s' "$1" | sed "s/'/'\\\\''/g")
+            printf "'%s'" "$_q"
+            ;;
         *) printf '%s' "$1" ;;
     esac
 }
@@ -551,29 +604,44 @@ step_resolve() {
     case "$_system" in
         Linux-x86_64) RID="linux-x64" ;;
         Darwin-arm64) RID="osx-arm64" ;;
+        Darwin-x86_64)
+            # a shell running under Rosetta reports x86_64 on an arm64 machine
+            if [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ]; then RID="osx-arm64"; else die "$EXE_NAME ships linux-x64 and osx-arm64 builds and this machine is $_system" "try: see the builds at $RELEASES_PAGE"; fi
+            ;;
         MINGW* | MSYS* | CYGWIN*) die "install.sh is for Linux and macOS" "try: irm https://raw.githubusercontent.com/$REPO/main/install.ps1 | iex" ;;
         *) die "$EXE_NAME ships linux-x64 and osx-arm64 builds and this machine is $_system" "try: see the builds at $RELEASES_PAGE" ;;
     esac
 
     ensure_work
     _token=""
-    # the token goes to the api host only, never to a download. it must also look like a token, since it is written into a curl config
+    # the token goes to the api host only, never to a download. a value with control characters cannot be written into a
+    # curl config, so it is skipped with a note instead of silently
     case "$RELEASE_URL" in
         https://api.github.com/*)
-            case "${GITHUB_TOKEN:-}" in
-                '' | *[!A-Za-z0-9_.-]*) ;;
-                *) _token=$GITHUB_TOKEN ;;
-            esac
+            if [ -n "${GITHUB_TOKEN:-}" ]; then
+                if [ "$(printf '%s' "$GITHUB_TOKEN" | tr -d '\000-\037\177')" = "$GITHUB_TOKEN" ]; then
+                    _token=$GITHUB_TOKEN
+                else
+                    add_note "GITHUB_TOKEN has control characters, so it was not sent"
+                fi
+            fi
             ;;
     esac
     _rc=0
     http_get "$RELEASE_URL" "$WORK/release.json" "$MAX_JSON_BYTES" "$_token" || _rc=$?
+    # a stale or revoked token is a 401 where no token would have worked: retry once without it
+    if [ "$_rc" -eq 0 ] && [ "$HTTP_CODE" = 401 ] && [ -n "$_token" ]; then
+        add_note "GitHub rejected GITHUB_TOKEN (HTTP 401), so it was ignored. unset it or replace it"
+        _token=""
+        _rc=0
+        http_get "$RELEASE_URL" "$WORK/release.json" "$MAX_JSON_BYTES" "" || _rc=$?
+    fi
     if [ "$_rc" -ne 0 ]; then
         die "could not read the release: $(curl_reason "$_rc")" "try: check your connection and run this again, or see $RELEASES_PAGE"
     fi
     case "$HTTP_CODE" in
         200) ;;
-        403 | 429) die "GitHub refused the request (HTTP $HTTP_CODE), most likely its rate limit of 60 unauthenticated requests an hour per IP" "try: wait a few minutes and run this again, or set GITHUB_TOKEN" ;;
+        403 | 429) die "GitHub refused the request (HTTP $HTTP_CODE), most likely its rate limit of 60 unauthenticated requests an hour per IP" "try: wait a few minutes and run this again, or set a valid GITHUB_TOKEN" ;;
         404)
             if [ -n "$WANT_VERSION" ]; then _what="there is no release v$WANT_VERSION"; else _what="there is no release yet"; fi
             die "$_what" "try: see the versions at $RELEASES_PAGE"
@@ -582,7 +650,8 @@ step_resolve() {
     esac
 
     # one json key per line, whatever the layout, so a plain sed can read it without jq
-    tr ',{}' '\n\n\n' <"$WORK/release.json" >"$WORK/release.lines"
+    sed 's/[,{}]/\
+/g' "$WORK/release.json" >"$WORK/release.lines"
     _tag=$(sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$WORK/release.lines" | head -n 1)
     if ! is_version "$_tag"; then die "the release has no usable tag" "try: see $RELEASES_PAGE"; fi
     VERSION=${_tag#v}
@@ -646,6 +715,9 @@ unpack_archive() {
     # a gzip bomb is read only up to the cap, and entries that climb out of the folder are refused before anything is written
     _size=$(gzip -dc "$ZIP" 2>/dev/null | head -c $((MAX_EXTRACTED_BYTES + 1)) | wc -c | tr -d ' ')
     [ "$_size" -le "$MAX_EXTRACTED_BYTES" ] || die "the archive unpacks to more than $((MAX_EXTRACTED_BYTES / 1048576)) MB, nothing was installed" "try: see $RELEASES_PAGE"
+    tar -tvzf "$ZIP" </dev/null >"$WORK/listing" 2>/dev/null || die "the archive could not be read, nothing was installed" "try: run this again, or see $RELEASES_PAGE"
+    # only plain files and folders: a link entry could point a later file outside the folder
+    if grep -q '^[^-d]' "$WORK/listing"; then die "the archive has links or special files, nothing was installed" "try: see $RELEASES_PAGE"; fi
     tar -tzf "$ZIP" </dev/null >"$WORK/entries" 2>/dev/null || die "the archive could not be read, nothing was installed" "try: run this again, or see $RELEASES_PAGE"
     if grep -Eq '(^/|(^|/)\.\.(/|$))' "$WORK/entries"; then die "the archive has unsafe paths, nothing was installed" "try: see $RELEASES_PAGE"; fi
     tar -xzf "$ZIP" -C "$_x" </dev/null 2>/dev/null || die "the archive could not be unpacked, nothing was installed" "try: run this again, or see $RELEASES_PAGE"
@@ -661,7 +733,6 @@ unpack_archive() {
 }
 
 step_install() {
-    sweep_leftovers
     if [ "$SAME" = 1 ]; then
         STEP_DETAIL="already installed, $EXE_NAME $VERSION"
         OUTCOME="unchanged"
@@ -696,10 +767,11 @@ step_install() {
     else
         _why=$EXE_ERR
         _had_old=0
-        while IFS= read -r _n; do
-            if [ -e "$INSTALL_DIR/$_n.old" ] || [ -L "$INSTALL_DIR/$_n.old" ]; then _had_old=1; fi
+        while read -r _aside _n; do
+            if [ "$_aside" = 1 ]; then _had_old=1; fi
         done <"$SWAPPED"
         swap_undo
+        SWAP_OPEN=0
         if [ -n "$STRANDED" ]; then
             _outcome="could not put back:$STRANDED"
         elif [ "$_had_old" = 1 ]; then
@@ -740,10 +812,14 @@ step_path() {
             STEP_SKIP="$LINK exists and is not a link to this install, left alone (--force replaces it)"
             return 0
         else
-            mkdir -p "$BIN_DIR" 2>/dev/null || die "could not create $BIN_DIR" "try: run this again with --no-path and add $INSTALL_DIR to your PATH yourself"
-            rm -f "$LINK"
-            ln -s "$EXE" "$LINK" 2>/dev/null || die "could not link $LINK" "try: run this again with --no-path and add $INSTALL_DIR to your PATH yourself"
-            STEP_DETAIL="linked $LINK"
+            # the install worked, so a link that cannot be made is a warning and the PATH line for the real folder
+            if mkdir -p "$BIN_DIR" 2>/dev/null && rm -f "$LINK" && ln -s "$EXE" "$LINK" 2>/dev/null; then
+                STEP_DETAIL="linked $LINK"
+            else
+                STEP_DETAIL="could not link $LINK"
+                add_note "$EXE_NAME is installed but $LINK could not be made, so use the folder it is in"
+                BIN_DIR=$INSTALL_DIR
+            fi
         fi
     else
         BIN_DIR=$INSTALL_DIR
@@ -813,7 +889,7 @@ main() {
     RUN_START=$(now_ms)
     parse_args "$@"
     if [ "$WANT_HELP" = 1 ] && [ -z "$BAD_ARG" ]; then print_help; exit 0; fi
-    [ -z "$BAD_ARG" ] || die "unknown argument '$BAD_ARG'" "$USAGE_HINT" 2
+    [ -z "$BAD_ARG" ] || die "$BAD_MSG" "$USAGE_HINT" 2
 
     WANT_VERSION=${OPT_VERSION:-${STARTER_VERSION:-}}
     if [ -n "$WANT_VERSION" ]; then
@@ -866,6 +942,8 @@ main() {
         title_fact source "$SOURCE"
         title_end
         ensure_work
+        # a stranded .old is put back first, so the installed version is read from what is really there
+        sweep_leftovers
         INSTALLED=$(exe_version "$EXE")
         run_step resolve step_resolve
         run_step download step_download
@@ -894,6 +972,7 @@ main() {
 # the exit trap reads INSTALL_DIR even when an early usage error fires first
 INSTALL_DIR=""
 INSTALLED=""
+SWAPPED=""
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
 main "$@"

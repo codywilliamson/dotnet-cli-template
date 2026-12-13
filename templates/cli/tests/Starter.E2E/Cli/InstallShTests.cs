@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Formats.Tar;
 using System.IO.Compression;
@@ -61,7 +62,13 @@ public class InstallShTests
         public void SeedStub(string version)
         {
             Directory.CreateDirectory(Dir);
-            File.WriteAllText(Exe, StubScript(version));
+            // closed and flushed before the chmod, so a parallel test's fork cannot exec it while it is still open for writing
+            using (var stream = new FileStream(Exe, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                stream.Write(Encoding.ASCII.GetBytes(StubScript(version)));
+                stream.Flush(flushToDisk: true);
+            }
+
             if (!OperatingSystem.IsWindows())
             {
                 File.SetUnixFileMode(Exe, EXECUTABLE_MODE);
@@ -112,7 +119,7 @@ public class InstallShTests
     const string BROKEN_STUB = "#!/bin/sh\nexit 3\n";
 
     // packed the way publish.yml packs a release: one folder with the exe, tar.gz
-    static byte[] ReleaseArchive(string version, byte[] exe)
+    static byte[] ReleaseArchive(string version, byte[] exe, bool withSymlink = false)
     {
         using var memory = new MemoryStream();
         using (var gzip = new GZipStream(memory, CompressionLevel.Fastest, leaveOpen: true))
@@ -124,6 +131,10 @@ public class InstallShTests
                 DataStream = new MemoryStream(exe),
             };
             tar.WriteEntry(entry);
+            if (withSymlink)
+            {
+                tar.WriteEntry(new UstarTarEntry(TarEntryType.SymbolicLink, $"starter-{version}-{RequireRid()}/escape") { LinkName = "/etc" });
+            }
         }
 
         return memory.ToArray();
@@ -180,7 +191,17 @@ public class InstallShTests
 
         process.StandardInput.Close();
         using var cts = new CancellationTokenSource(RunTimeout);
-        await process.WaitForExitAsync(cts.Token);
+        try
+        {
+            await process.WaitForExitAsync(cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // a hung install must not leave sh, curl or the stub running after the test
+            process.Kill(entireProcessTree: true);
+            throw;
+        }
+
         await Task.WhenAll(copyOut, copyErr);
         return new ScriptRun(process.ExitCode, stdout.ToArray(), stderr.ToArray());
     }
@@ -188,10 +209,21 @@ public class InstallShTests
     static async Task<string> ExeVersion(string exe)
     {
         var psi = new ProcessStartInfo(exe, "--version") { RedirectStandardOutput = true, RedirectStandardError = true };
-        using var process = Process.Start(psi)!;
-        var text = await process.StandardOutput.ReadToEndAsync();
-        await process.WaitForExitAsync();
-        return text.Trim().Split(' ')[0];
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                using var process = Process.Start(psi)!;
+                var text = await process.StandardOutput.ReadToEndAsync();
+                await process.WaitForExitAsync();
+                return text.Trim().Split(' ')[0];
+            }
+            catch (Win32Exception) when (attempt < 5)
+            {
+                // ETXTBSY: a script another test just wrote can still be open in a forked child for a moment
+                await Task.Delay(100);
+            }
+        }
     }
 
     [Test]
@@ -362,6 +394,19 @@ public class InstallShTests
 
         await Assert.That(run.ExitCode).IsEqualTo(1);
         await Assert.That(run.Stderr).Contains("nothing was installed");
+        await Assert.That(Directory.Exists(sandbox.Dir)).IsFalse();
+    }
+
+    [Test]
+    public async Task An_archive_with_a_symlink_entry_is_refused_before_anything_is_installed()
+    {
+        using var sandbox = new Sandbox();
+        using var release = FakeRelease.Start("v" + NEW_VERSION, false, RequireRid(), ReleaseArchive(NEW_VERSION, Encoding.ASCII.GetBytes(StubScript(NEW_VERSION)), withSymlink: true));
+
+        var run = await Install(sandbox, release, null);
+
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Stderr).Contains("the archive has links or special files");
         await Assert.That(Directory.Exists(sandbox.Dir)).IsFalse();
     }
 
@@ -575,7 +620,7 @@ public class InstallShTests
     public async Task A_releases_url_that_is_not_plain_http_to_loopback_is_refused()
     {
         using var sandbox = new Sandbox();
-        foreach (var url in new[] { "http://example.com/releases/latest", "https://127.0.0.1/releases/latest", "http://127.0.0.1.evil.example/releases/latest" })
+        foreach (var url in new[] { "http://example.com/releases/latest", "https://127.0.0.1/releases/latest", "http://127.0.0.1.evil.example/releases/latest", "http://127.0.0.1:80@evil.example/x", "http://[::1]:1@evil/", "http://localhost@evil.example/x" })
         {
             var run = await Install(sandbox, null, new Dictionary<string, string> { [RELEASES_URL] = url });
 
