@@ -144,7 +144,7 @@ You need the .NET 10 SDK. On Windows, NativeAOT linking also needs the Visual St
 dotnet build.cs ci     # restore, build, publish the native exe, run the tests against it
 ```
 
-Single steps are `restore`, `build`, `test` and `publish`. See [AGENTS.md](AGENTS.md) for the layout and rules, and [docs/specs/cli.md](docs/specs/cli.md) for the full command and output spec.
+Single steps are `restore`, `build`, `test` and `publish`. See [AGENTS.md](AGENTS.md) for the layout and rules, [docs/specs/cli.md](docs/specs/cli.md) for the full command and output spec, and [.claude/skills/dotnet-cli](.claude/skills/dotnet-cli/SKILL.md) for how to add a command or change output, errors and exit codes. Claude Code loads it on its own, and AGENTS.md points other agents at it.
 <!--#if (oss)-->
 
 ## Contributing and security

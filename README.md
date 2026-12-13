@@ -88,7 +88,7 @@ The name becomes the namespace, project and folder names. The exe and command na
 | `--author` | `Cody Williamson` | copyright holder and package author |
 | `--owner` | `codywilliamson` | GitHub owner used in links and CODEOWNERS |
 
-Always included: `stats <dir>` and `doctor` example commands, a README, TUnit unit and snapshot tests, `build.cs` (`restore build test publish ci`), CI on windows, ubuntu and macos, `AGENTS.md`, an embedded agent skill (`<name> skill`), `docs/decisions.md` and `docs/specs/cli.md`. Creating the project restores it, which writes the lock files. Commit them.
+Always included: `stats <dir>` and `doctor` example commands, a README, TUnit unit and snapshot tests, `build.cs` (`restore build test publish ci`), CI on windows, ubuntu and macos, `AGENTS.md`, an embedded agent skill for using the tool (`<name> skill`), a `.claude/skills/dotnet-cli` skill for agents changing it (adding commands, errors and exit codes, safety, packages), `docs/decisions.md` and `docs/specs/cli.md`. Creating the project restores it, which writes the lock files. Commit them.
 
 Inside the new project:
 
