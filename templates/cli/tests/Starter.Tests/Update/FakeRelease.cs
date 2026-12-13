@@ -31,7 +31,16 @@ public sealed class FakeRelease : IDisposable
         Port = port;
         // spelled with an escape so the template engine does not rename it along with the class prefix token
         _listener.P\u0072efixes.Add($"http://127.0.0.1:{port}/");
-        _listener.Start();
+        try
+        {
+            _listener.Start();
+        }
+        catch
+        {
+            _listener.Close();
+            _stop.Dispose();
+            throw;
+        }
         _ = Task.Run(Serve);
     }
 
@@ -70,8 +79,21 @@ public sealed class FakeRelease : IDisposable
         var archiveName = zip ? name + ".zip" : name + ".tar.gz";
         archive ??= BuildArchive(name, zip);
         var hash = Convert.ToHexStringLower(SHA256.HashData(badChecksum ? "something else"u8.ToArray() : archive));
-        return new FakeRelease(tag, archiveName, archive, $"{hash}  {archiveName}\n", FreePort());
+        var checksum = $"{hash}  {archiveName}\n";
+        // a free port can be taken (or registered with http.sys) by a parallel test before the listener starts, so try a few
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return new FakeRelease(tag, archiveName, archive, checksum, FreePort());
+            }
+            catch (HttpListenerException) when (attempt < PORT_ATTEMPTS)
+            {
+            }
+        }
     }
+
+    const int PORT_ATTEMPTS = 10;
 
     static int FreePort()
     {
