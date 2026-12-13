@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0](https://github.com/codywilliamson/dotnet-cli-template/compare/dotnet-cli-template-v0.4.0...dotnet-cli-template-v0.5.0) (2026-12-13)
+
+
+### Features
+
+* install.sh built to the cli's standard ([#9](https://github.com/codywilliamson/dotnet-cli-template/issues/9)) ([e332710](https://github.com/codywilliamson/dotnet-cli-template/commit/e332710924c43d10ee2ccd270a53af6a4bb0c91e))
+* ship a dotnet-cli agent skill in generated projects ([#11](https://github.com/codywilliamson/dotnet-cli-template/issues/11)) ([814862a](https://github.com/codywilliamson/dotnet-cli-template/commit/814862a00c3fdf8301564c3731d629fe9932ddfb))
+
 ## [0.4.0](https://github.com/codywilliamson/dotnet-cli-template/compare/dotnet-cli-template-v0.3.0...dotnet-cli-template-v0.4.0) (2026-12-13)
 
 
