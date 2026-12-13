@@ -33,7 +33,7 @@ irm https://raw.githubusercontent.com/codywilliamson/starter/main/install.ps1 | 
 curl -fsSL https://raw.githubusercontent.com/codywilliamson/starter/main/install.sh | sh
 ```
 
-Both look up the latest release, download the archive and its `.sha256`, refuse to install if the hash doesn't match, and print `starter --version`. The hash comes from the same release as the archive, so it catches a corrupted or truncated download, not a compromised release<!--#if (oss)-->; for that, verify the archive's attestation (below)<!--#endif-->. Windows on ARM gets the x64 build, which runs under emulation. Read the scripts first if you like: [install.ps1](install.ps1), [install.sh](install.sh).
+Both look up the latest release, download the archive and its `.sha256`, refuse to install if the hash doesn't match, and run `starter --version` before anything old is dropped. The hash comes from the same release as the archive, so it catches a corrupted or truncated download, not a compromised release<!--#if (oss)-->; for that, verify the archive's attestation (below)<!--#endif-->. Windows on ARM gets the x64 build, which runs under emulation. Read the scripts first if you like: [install.ps1](install.ps1), [install.sh](install.sh).
 
 On Windows, `install.ps1` goes to `%LOCALAPPDATA%\Programs\starter` and adds that folder to your user PATH. It is safe to run again: the same version is a no-op that still makes sure PATH is set, and a different version (older or newer) is installed over the current one, even while `starter` is running. It prints a title, one line per step (`resolve`, `download`, `verify`, `install`, `path`, `check`) and the commands to try next. Output is plain on CI, when redirected or without VT support, and agent mode (`CLAUDECODE`, `CODEX_SANDBOX`) adds a one-line summary on stderr. It works in Windows PowerShell 5.1 and PowerShell 7, and it never closes your shell: a failure prints the reason and sets `$LASTEXITCODE` (exit 1, or 2 for bad arguments when run as a file).
 
@@ -54,7 +54,23 @@ Options, as parameters or environment variables (a parameter wins), when you run
 
 Set `GITHUB_TOKEN` to raise GitHub's 60 requests an hour limit. It is sent to `api.github.com` only, never to a download host, and only from PowerShell 7+: Windows PowerShell 5.1 would forward it on a redirect to another host, so it never sends it.
 
-`install.sh` is simpler. On Linux and macOS it goes to `~/.local/share/starter` with a symlink at `~/.local/bin/starter`, and you get a hint if that folder isn't on your PATH (your shell rc files are never edited). `STARTER_INSTALL_DIR` and `STARTER_VERSION` work the same. If starter is already there it stops and points you to `starter update`; `STARTER_FORCE=1` reinstalls over it. It has no uninstall: delete `~/.local/share/starter` and the symlink.
+`install.sh` behaves the same way on Linux and macOS (it runs under dash and the macOS `/bin/sh`). It goes to `~/.local/share/starter` with a symlink at `~/.local/bin/starter`, and when `~/.local/bin` isn't on your PATH it prints the exact `export PATH=...` line to add. Your shell rc files are never edited. Running it again is safe: the same version is a skip (exit 0), a different version, older or newer, replaces the install in place, and the new binary has to answer `--version` before the old one is dropped (otherwise the old one is put back and the run fails saying so). Output has the same shape as `install.ps1`: pretty on a terminal, plain with zero escape bytes on CI, when redirected or with `NO_COLOR`, and in agent mode one summary line on stderr after a successful run. Failures are one message plus a `try:` hint, exit 1, or 2 for bad arguments.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/codywilliamson/starter/main/install.sh | sh -s -- --version 1.2.3 --force
+sh install.sh --uninstall
+```
+
+| option | variable | meaning |
+|---|---|---|
+| `--version 1.2.3` | `STARTER_VERSION` | Pin a release instead of the latest. |
+| `--install-dir <dir>` | `STARTER_INSTALL_DIR` | Install somewhere else. No symlink is made, and you get the PATH line for that folder. |
+| `--force` | `STARTER_FORCE=1` | Reinstall even when that version is already there, and replace a file that sits where the symlink goes. |
+| `--no-path` | `STARTER_NO_PATH=1` | Make no symlink and print no PATH advice. |
+| `--uninstall` | | Remove the binary, the folder if it is empty, and the symlink if it points at this install. Running it again is fine. It tells you which PATH line to remove. |
+| `--help` | | Print the options. |
+
+`GITHUB_TOKEN` raises GitHub's 60 requests an hour limit and is sent to `api.github.com` only, never to a download host. It needs `curl`, `tar` and `sha256sum` (or `shasum` on macOS), and ships linux-x64 and macOS arm64 builds.
 
 Upgrade later with `starter update` (`starter update --check` only looks).
 
