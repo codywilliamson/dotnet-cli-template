@@ -64,3 +64,9 @@ jobs:
 
       - name: zizmor
         run: pipx run zizmor==1.33.1 --offline --min-severity low .github/workflows templates/cli/.github/workflows
+
+      # generated projects run the same check; catch it here before a release ships it
+      - name: shellcheck
+        run: |
+          sh -n templates/cli/install.sh
+          shellcheck templates/cli/install.sh
