@@ -6,6 +6,8 @@ Starter is a NativeAOT .NET 10 command-line tool: one native binary, fast startu
 
 Scaffolded from `s3-cli`. The `stats` and `doctor` commands are examples of the two output shapes (result and steps). Replace them with real features.
 
+Read [.claude/skills/dotnet-cli/SKILL.md](.claude/skills/dotnet-cli/SKILL.md) before adding a command or changing output, errors, exit codes, tests, the build script or packages. It holds the how-to. The rules below and the spec stay the source of truth.
+
 ## Layout
 
 - `src/Starter/Cli/` has the command wiring and the single error boundary. `CliEnvironment.cs` is the only file that touches `Console` and `Environment`.
