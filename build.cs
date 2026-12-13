@@ -63,7 +63,15 @@ static class Build
         return results.FirstOrDefault(r => r.Outcome == Outcome.Failed)?.ExitCode ?? 0;
     }
 
-    static Step PackStep() => new("pack", io => io.Dotnet(Root, "pack", "Spectacl3.Templates.csproj", "-c", "Release", "-o", Nupkgs));
+    // emptied first: a leftover older nupkg would otherwise be the one the install step picks up
+    static Step PackStep() => new("pack", io =>
+    {
+        if (Directory.Exists(Nupkgs))
+        {
+            Directory.Delete(Nupkgs, recursive: true);
+        }
+        return io.Dotnet(Root, "pack", "Spectacl3.Templates.csproj", "-c", "Release", "-o", Nupkgs);
+    });
 
     static Step[] TestSteps()
     {
@@ -78,7 +86,7 @@ static class Build
                 Directory.CreateDirectory(Work);
                 return 0;
             }),
-            new("install", io => io.Dotnet(Root, ["new", "install", Directory.GetFiles(Nupkgs, "Spectacl3.Templates.*.nupkg")[0], "--force", .. HiveFlag()])),
+            new("install", io => io.Dotnet(Root, ["new", "install", Directory.GetFiles(Nupkgs, "Spectacl3.Templates.*.nupkg").Single(), "--force", .. HiveFlag()])),
         ];
 
         foreach (var combo in Combos)

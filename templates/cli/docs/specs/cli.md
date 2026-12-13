@@ -41,7 +41,7 @@ Reference for every command, flag and output mode. Behavior described here is th
 
 | variable | meaning |
 |---|---|
-| `STARTER_RELEASES_URL` | For tests. The full url `update` fetches the latest-release json from, instead of `https://api.github.com/repos/codywilliamson/starter/releases/latest`. When set, only plain http to loopback addresses is accepted, redirects included. |
+| `STARTER_RELEASES_URL` | For tests. The full url `update` fetches the latest-release json from, instead of `https://api.github.com/repos/codywilliamson/starter/releases/latest`. When set, only plain http to loopback addresses is accepted, redirects included (that rule is for `update`). `install.ps1` reads the same variable but only checks the url it is given and the asset urls in the json, not redirects. |
 
 <!--#endif-->
 ## Output modes

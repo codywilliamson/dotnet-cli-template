@@ -42,7 +42,7 @@ public static class NativeExe
         Path = System.IO.Path.Combine(output, OperatingSystem.IsWindows() ? "starter.exe" : "starter");
     }
 
-    static string RepoRoot()
+    public static string RepoRoot()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {

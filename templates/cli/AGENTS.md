@@ -16,7 +16,7 @@ Scaffolded from `s3-cli`. The `stats` and `doctor` commands are examples of the 
 <!--#endif-->
 - `tests/Starter.Tests/` is TUnit: pure logic plus real-tool tests in temp dirs.
 <!--#if (release)-->
-- `install.ps1` and `install.sh` are the one-line installers and `src/Starter/Features/Update/` is `starter update`. Both read the assets `publish.yml` uploads, so change the archive name, folder layout or `.sha256` file in all of them together. Rules and evidence are in [docs/decisions.md](docs/decisions.md). CI runs `shellcheck` on `install.sh`; there is no test that runs the installers, so run them against a real release after touching them (set `STARTER_INSTALL_DIR` to a scratch dir and `STARTER_NO_PATH=1`).
+- `install.ps1` and `install.sh` are the one-line installers and `src/Starter/Features/Update/` is `starter update`. Both read the assets `publish.yml` uploads, so change the archive name, folder layout or `.sha256` file in all of them together. Rules and evidence are in [docs/decisions.md](docs/decisions.md). CI runs `shellcheck` on `install.sh`. <!--#if (e2e)-->`install.ps1` is covered by `tests/Starter.E2E/Cli/InstallScriptTests.cs` (both PowerShell editions, against the fake release server); `install.sh` has no test, so run it against a real release after touching it<!--#else-->Neither installer has a test, so run them against a real release after touching them<!--#endif--> (set `STARTER_INSTALL_DIR` to a scratch dir). `install.ps1` must stay ASCII and parse under Windows PowerShell 5.1 and 7.
 <!--#endif-->
 <!--#if (e2e)-->
 - `tests/Starter.E2E/` drives the published native exe and enforces the CLI spec.
