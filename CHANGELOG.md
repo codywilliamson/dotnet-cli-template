@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/codywilliamson/dotnet-cli-template/compare/dotnet-cli-template-v0.3.0...dotnet-cli-template-v0.4.0) (2026-12-13)
+
+
+### Features
+
+* install.ps1 built to the cli's standard ([#7](https://github.com/codywilliamson/dotnet-cli-template/issues/7)) ([68fd558](https://github.com/codywilliamson/dotnet-cli-template/commit/68fd558827a025b74432105450bbd0474f20000b))
+
 ## [0.3.0](https://github.com/codywilliamson/dotnet-cli-template/compare/dotnet-cli-template-v0.2.1...dotnet-cli-template-v0.3.0) (2026-12-12)
 
 
